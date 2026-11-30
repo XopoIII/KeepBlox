@@ -117,10 +117,12 @@ const function decide(
 
 	const ours = Record.ours(meta)
 	const request = meta.ForceLoadSession
+	const updated = if info ~= nil and type(info.UpdatedTime) == "number" then info.UpdatedTime / 1000 else nil
 	const owner: Owner = {
 		session = active,
 		lease = if ours.owner ~= nil and ours.owner == active[3] then ours.lease else nil,
 		lastUpdate = meta.LastUpdate,
+		updatedAt = updated,
 		loadCount = meta.SessionLoadCount or 0,
 		memory = ours.memory == true and ours.owner == active[3],
 	}

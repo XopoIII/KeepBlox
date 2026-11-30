@@ -221,7 +221,8 @@ function Ledger.checkWrite(
 		return
 	end
 	const before, after = previous.value, version.value
-	if type(before) ~= "table" or type(after) ~= "table" then
+	const dataBefore, dataAfter = shape.data(before), shape.data(after)
+	if dataBefore == nil and dataAfter == nil then
 		return
 	end
 	const record = function(invariant: string, detail: string)
@@ -230,8 +231,8 @@ function Ledger.checkWrite(
 			{ invariant = invariant, at = scheduler.now, key = event.key, detail = detail }
 		)
 	end
-	const lockBefore, lockAfter = readLock(before), readLock(after)
-	if Encoding.encode(shape.data(before)) ~= Encoding.encode(shape.data(after)) then
+	const lockBefore, lockAfter = readLock(before, previous.metadata), readLock(after, version.metadata)
+	if Encoding.encode(dataBefore) ~= Encoding.encode(dataAfter) then
 		const holder = lockBefore.job
 		if holder == nil or holder ~= jobOf(event.writer :: string) then
 			record("foreign-write", `{event.writer} changed Data while the lock was held by {holder or "nobody"}`)

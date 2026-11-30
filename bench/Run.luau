@@ -8,13 +8,19 @@
 --- has the budget. The total CPU time is reported beside it. Measured on LuneBlox, which runs the Luau
 --- and fast flags Roblox runs; budgets leave room for slower CI machines.
 ---
+--- The codec has a table of its own: the JSON text a profile is stored as (`Services.Codec.encode`) and
+--- the Zstandard it is compressed with above `compress.above` (`src/Codec.luau`). LuneBlox's serde
+--- stands in for `HttpService:JSONEncode` and `EncodingService`, which the engine runs natively: the
+--- numbers are the size of that work, not the engine's exact price.
+---
 ---     luneblox run bench/Run
+const Codec = require("../tests/fakes/Codec")
 const Record = require("../src/Record")
 const Runtime = require("../tests/Runtime")
 const Validate = require("../src/Validate")
 const process = require("@lune/process")
 
-type Case = { name: string, items: number, budget: number }
+type Case = { name: string, items: number, budget: number, codecBudget: number }
 
 -- The slice the library uses (src/Session.luau).
 const SLICE_SECONDS = 0.002
@@ -65,10 +71,21 @@ const function once(data: any): (number, number, number)
 end
 
 const CASES: { Case } = {
-	{ name = "10 KB", items = 70, budget = 1.5 },
-	{ name = "100 KB", items = 700, budget = 6 },
-	{ name = "1 MB", items = 7000, budget = 16 },
+	{ name = "10 KB", items = 70, budget = 1.5, codecBudget = 5 },
+	{ name = "100 KB", items = 700, budget = 6, codecBudget = 15 },
+	{ name = "1 MB", items = 7000, budget = 16, codecBudget = 60 },
 }
+
+-- One call's time in milliseconds, median of `runs`.
+const function timed(fn: () -> (), runs: number): number
+	const samples = {}
+	for index = 1, runs do
+		const started = os.clock()
+		fn()
+		samples[index] = (os.clock() - started) * 1000
+	end
+	return median(samples)
+end
 
 Runtime.notice()
 local failed = false
@@ -99,6 +116,49 @@ for _, case in CASES do
 			case.budget,
 			if over then " OVER" else "",
 			median(totals)
+		)
+	)
+end
+
+print("")
+print("The codec: a profile as JSON, and compressed above the threshold (`src/Codec.luau`).")
+print("")
+print(
+	"| Profile | JSON (bytes) | Encode (ms) | Decode (ms) | Zstd compress (ms) | Zstd decompress (ms) | Budget (ms) |"
+)
+print("|---|---|---|---|---|---|---|")
+const codec = Codec.new()
+for _, case in CASES do
+	const data = profile(case.items)
+	const text = codec.encode(data)
+	const packed = codec.compress(text)
+	const runs = if case.items > 1000 then 11 else 51
+	const encode = timed(function()
+		codec.encode(data)
+	end, runs)
+	const decode = timed(function()
+		codec.decode(text)
+	end, runs)
+	const compress = timed(function()
+		codec.compress(text)
+	end, runs)
+	const decompress = timed(function()
+		codec.decompress(packed)
+	end, runs)
+	const worst = math.max(math.max(encode, decode), math.max(compress, decompress))
+	const over = worst > case.codecBudget
+	failed = failed or over
+	print(
+		string.format(
+			"| %s | %d | %.3f | %.3f | %.3f | %.3f | %.1f%s |",
+			case.name,
+			#text,
+			encode,
+			decode,
+			compress,
+			decompress,
+			case.codecBudget,
+			if over then " OVER" else ""
 		)
 	)
 end

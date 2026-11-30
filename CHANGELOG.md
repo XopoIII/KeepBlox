@@ -3,7 +3,65 @@
 Every release is listed here, newest first. The format follows Keep a Changelog, and versions follow
 semantic versioning.
 
-## Unreleased
+## 0.10.0 - 2026-11-30
+
+A release about what happens when MemoryStore is not there. The lock, the record and its on-disk format
+are those of 0.9.11, so a rollout is safe in both directions; the one new setting is `noBeatSteal`.
+
+### Added
+
+- **Carry is measured**, in `bench/adapters/CarryAdapter.luau`, pinned in `bench/download.luau`: an
+  adapter that runs Carry the way its README says, from the engine's player list, with one opcode for
+  the game's data, saves acknowledged at the service boundary, and the kick Carry ends a session with
+  reported as `ended`. Its results are in the appendix *Measured separately* of `bench/Benchmarks.md`:
+  no violations, every rejoin after a crash fails while the dead server's 300 s lease runs out, and 61
+  reads and 61 writes per player-hour against KeepBlox's 13 and 13.
+- **A lock kept in a version's metadata is checked by the ledger**: `Adapter.Format.lock` takes the
+  version's metadata as well as its value, so a library like Carry, whose value is a buffer and whose
+  owner is the `JobId` in the metadata, is held to `foreign-write`. `tests/unit/Ledger.luau` proves it
+  over a buffer value.
+- **`noBeat`**: MemoryStore gives no answer and the data store dies longer than a load may take. A
+  release keeps retrying and lands when the store answers again, so the play is not lost even though no
+  snapshot covers the session (`tests/scenario/KeepBlox.luau`).
+- **`stranded`**: the data store is still down when a shutdown runs out of time. The last beat carries
+  the session, and the newcomer recovers it, so a shutdown during an outage loses at most one beat
+  (`tests/scenario/KeepBlox.luau`).
+- **`noBeatSteal`**: the setting and the config table say how long a newcomer watches a lease with no
+  beat before it takes the key, and how a slower `renewFallback` raises it. `types/index.d.ts` carries
+  it too.
+- **`bench/Run` measures the codec beside the write**: JSON encode and decode, and the Zstandard above
+  `compress.above`, for a 10 KB, 100 KB and 1 MB profile.
+
+### Fixed
+
+- **Without MemoryStore, a crashed owner left its key held for good.** A load watched a lease that did
+  not move for `death` (605 s), far past its own `loadTimeout` (120 s), and every attempt started the
+  watch over, so no load could ever take the key. Now a record whose own write time
+  (`DataStoreKeyInfo.UpdatedTime`, the service's clock rather than another server's) is `death` old is
+  taken at once, and a record that is still fresh is taken after `noBeatSteal` (60 s): an owner without
+  a beat writes every `renewFallback` (30 s), so that much silence is a dead owner. A live owner that
+  only cannot be reached hands over at its fallback write and is not taken
+  (`tests/scenario/KeepBlox.luau`: `noBeatCrash`, `noBeatSoon`, `noBeatPartitioned`).
+- **Without MemoryStore, a session wrote at `renew` (300 s) instead of `renewFallback` (30 s).** The
+  fallback deadline was set only at the end of a beat, and the beat returns at once when MemoryStore is
+  unavailable, so a crash with MemoryStore down could lose five minutes of play against the 30 seconds
+  `Config` promises. The fallback now runs whether or not a beat can (`src/Upkeep.luau`,
+  `tests/unit/Fallback.luau`).
+- **The fake `DataStoreKeyInfo` methods read from the instance they are called on.** `GetMetadata` and
+  `GetUserIds` answered from the KeyInfo they were made for, so a library that localized one
+  (`local GetMetadata = info.GetMetadata`) and called it with a later KeyInfo got the first version's
+  metadata. Carry lost every session hand-over to it.
+
+### Changed
+
+- **The simulator gives `workspace`**, with `GetServerTimeNow` on the experience's clock rather than
+  the server's own skewed one, as the engine does.
+- **The schema guide says what a field added without a version bump does to older servers**: they
+  refuse the load with `"schema"`, so a rollout raises the version or keeps the record `open`.
+- **The guide to large profiles says what compression costs**: a compressed save encodes the profile
+  one more time, because the check's text is a fingerprint, not JSON.
+- **The guide to what users of other libraries run into names Carry**, with the results the benchmark
+  measures.
 
 ## 0.9.11 - 2026-11-30
 

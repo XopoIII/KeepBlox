@@ -71,6 +71,14 @@ const RIVALS: { [string]: Rival } = {
 		version = "1.2.2",
 		modules = { DocumentService = "target/roblox" },
 	},
+	--> One ModuleScript, no releases and no package manager, so the head of main at the day it was added
+	--> (2026-11-30). Apache-2.0, kept as it is: the benchmark measures the version the author published.
+	Carry = {
+		repo = "YarikSuperpro/Carry",
+		ref = "1501a2915ee6cc45cff554a8ee3ad1da210fb70f",
+		version = "main 1501a29 (2026-11-30)",
+		modules = { Carry = "Carry.luau" },
+	},
 }
 
 -- Copies a file or a folder, recursively.

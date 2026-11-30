@@ -28,14 +28,18 @@ export type Library = {
 	open: (key: string, hooks: Hooks) -> Session?,
 }
 
+--> The lock a stored value records: the JobId holding it (nil when free) and its load count.
+export type Lock = { job: string?, loadCount: number? }
+
 --> Where a library keeps things in a stored value, so the ledger can check any library's writes.
 export type Format = {
 	--> The player data a stored value holds, or nil.
 	data: (value: any) -> Data?,
-	--> The lock a stored value records: the JobId holding it (nil when free) and its load count.
-	--> Nil for a library that keeps no lock in the value (none at all, or one in MemoryStore): the
+	--> The lock a stored value records, given the metadata of that version: a library may keep the
+	--> lock in the value (ProfileStore) or in the metadata its update returns (Carry).
+	--> Nil for a library that keeps no lock at the key (none at all, or one in MemoryStore): the
 	--> `foreign-write` and `load-count-backwards` checks do not apply to it then.
-	lock: ((value: any) -> { job: string?, loadCount: number? })?,
+	lock: ((value: any, metadata: { [string]: any }?) -> Lock)?,
 	--> The player data `key` holds now, read from the simulated world (its data stores and ordered
 	--> stores), for a library whose data does not live at the key itself.
 	current: ((world: any, key: string) -> Data?)?,
