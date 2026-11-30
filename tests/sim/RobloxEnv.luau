@@ -1,11 +1,12 @@
 --!strict
---- The engine globals one virtual server gives the Roblox code it runs: `game`, `task`, `os`,
---- `coroutine`, `Enum`, `Instance`, `DateTime`, `typeof`, `require`, `script`, `warn` and `print`, all over
---- the fakes (see env/Engine, env/Instances, env/Services).
+--- The engine globals one virtual server gives the Roblox code it runs: `game`, `workspace`, `task`,
+--- `os`, `coroutine`, `Enum`, `Instance`, `DateTime`, `typeof`, `require`, `script`, `warn` and `print`,
+--- all over the fakes (see env/Engine, env/Instances, env/Services).
 ---
 --- This is how unmodified Roblox modules (the vendored ProfileStore, the rival libraries the benchmarks
 --- download) run in the simulator. Each server loads its own copy of a module into its own
 --- environment, so module state is per server, as it is in Roblox.
+const Clock = require("@fakes/Clock")
 const Engine = require("./env/Engine")
 const Instances = require("./env/Instances")
 const ServicesEnv = require("./env/Services")
@@ -68,9 +69,20 @@ function RobloxEnv.new(world: World.World, server: World.Server, options: Option
 	const observers: { ServicesEnv.WriteObserver } = {}
 	const byName, players = ServicesEnv.build(world, server, engine, instances, observers)
 
+	-- `workspace:GetServerTimeNow()`: the time every server of the experience agrees on, not the
+	-- server's own skewed clock (https://create.roblox.com/docs/reference/engine/classes/Workspace).
+	const workspace = {
+		ClassName = "Workspace",
+		Name = "Workspace",
+		GetServerTimeNow = function(): number
+			return Clock.trueMillis(world.scheduler) / 1000
+		end,
+	}
+
 	const game = {
 		PlaceId = services.placeId,
 		JobId = services.jobId,
+		Workspace = workspace,
 		GetService = function(_: any, name: string): any
 			return byName[name] or error(`RobloxEnv: no fake for service {name}`, 2)
 		end,
@@ -83,6 +95,7 @@ function RobloxEnv.new(world: World.World, server: World.Server, options: Option
 	end
 
 	globals.game = game
+	globals.workspace = workspace
 	globals.task = engine.task
 	globals.os = engine.os
 	globals.coroutine = engine.coroutine

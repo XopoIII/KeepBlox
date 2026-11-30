@@ -18,6 +18,23 @@ Measured on an Apple M1, LuneBlox 0.10.13:
 The budgets leave room for slower CI machines. The copy is the one part that cannot be split: until it
 is done, the game could change the data mid-snapshot.
 
+## The codec
+
+`bench/Run` measures the codec beside the write (`src/Codec.luau`): the JSON a profile is stored as, and
+the Zstandard it is compressed with above `compress.above`. LuneBlox's serde stands in for
+`HttpService:JSONEncode` and `EncodingService`, which the engine runs natively, so these are the size of
+the work, not the engine's exact price. Measured on the same machine:
+
+| Profile | JSON | Encode | Decode | Zstd compress | Zstd decompress | Budget (CI) |
+|---|---|---|---|---|---|---|
+| 10 KB | 8,090 B | 0.40 ms | 0.21 ms | 0.02 ms | 0.01 ms | 5 ms |
+| 100 KB | 82,151 B | 3.97 ms | 2.04 ms | 0.09 ms | 0.06 ms | 15 ms |
+| 1 MB | 841,594 B | 39.7 ms | 20.7 ms | 0.82 ms | 0.48 ms | 60 ms |
+
+The encode is the whole profile in one call, and it is the one part a compressed save pays twice: the
+check that measures the data makes a text for spotting changes, not JSON, so it cannot be compressed in
+its place. That is why compression is opt-in above a threshold, for the profiles that need the room.
+
 ## Retries while the data store fails
 
 `luneblox run bench/Retry` measures the gate on load retries (`src/Gate.luau`) in the simulator: each

@@ -13,19 +13,23 @@ const DEFAULT_PAGE_SIZE = 1024
 
 --> The KeyInfo a call returns for `version` of a key first written at `createdMs`.
 function VersionPages.keyInfo(version: Backend.Version, createdMs: number): Services.KeyInfo
-	const userIds = table.clone(version.userIds)
-	const metadata = table.clone(version.metadata)
-	return {
+	const info: any = {
 		CreatedTime = createdMs,
 		UpdatedTime = version.createdMs,
 		Version = version.id,
-		GetUserIds = function(_: Services.KeyInfo): { number }
-			return table.clone(userIds)
-		end,
-		GetMetadata = function(_: Services.KeyInfo): { [string]: any }
-			return table.clone(metadata)
-		end,
+		__metadata = table.clone(version.metadata),
+		__userIds = table.clone(version.userIds),
 	}
+	-- The methods read from the instance they are called on, as the engine's do: a library may localize
+	-- one (`local GetMetadata = info.GetMetadata`) and call it with a later KeyInfo, and must then get
+	-- that later version's metadata, not the first one's.
+	info.GetMetadata = function(self: any): { [string]: any }
+		return table.clone(self.__metadata)
+	end
+	info.GetUserIds = function(self: any): { number }
+		return table.clone(self.__userIds)
+	end
+	return info
 end
 
 export type Query = {

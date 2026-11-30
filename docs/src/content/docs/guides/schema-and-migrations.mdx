@@ -115,6 +115,18 @@ unchanged, `store.onError` says why, and the load fails with:
 | `"migration"` | A migration threw an error. |
 | `"schema"` | The migrated data does not fit the schema. |
 
+### Fields and rollouts
+
+A release that adds a field must raise the version, or the older servers refuse to load data the newer
+ones wrote: a strict record refuses a field it does not name, so the load fails with `"schema"` and
+`Data.<field>: not in the schema`, gives the key back unchanged and writes nothing. The player simply
+cannot load on a server that runs the old release until the rollout reaches it. Raising the version
+turns the same refusal into `"newerSchema"`, which says what happened.
+
+A field a release may meet without knowing it is better kept on an `open` record
+(`S.record({...}, { open = true })`): it takes any field the schema does not name and stores it as it
+is, so each server keeps the fields the others write while the rollout lasts.
+
 ### New and imported data
 
 - **A new player is never migrated.** Their data comes from the template or schema as it is now, and is

@@ -1,6 +1,7 @@
 --!strict
 --- The ledger must catch the breaches it exists for: a spec that only ever sees clean runs proves
 --- nothing. A deliberately unsafe library supplies them.
+const Adapter = require("@sim/Adapter")
 const Ledger = require("@sim/Ledger")
 const NaiveAdapter = require("@sim/NaiveAdapter")
 const Scenarios = require("@sim/Scenarios")
@@ -78,6 +79,55 @@ Spec.test("Ledger: the owner's own save is not a foreign write", function()
 		writer = "B",
 	})
 	Spec.equal(#ledger.violations, 1)
+	Spec.equal(ledger.violations[1].detail, "B changed Data while the lock was held by job-A")
+end)
+
+Spec.test("Ledger: a lock a library keeps in version metadata is read, over any value shape", function()
+	const scheduler = Scheduler.new(1)
+	const jobOf = function(name: string): string
+		return `job-{name}`
+	end
+	const ledger = Ledger.new(scheduler, jobOf)
+	-- Carry's shape: the value is a buffer and the owner is the `JobId` its update returns as metadata,
+	-- so the check must decode the data and take the lock from the metadata, not from the value.
+	const format: Adapter.Format = {
+		data = function(value: any): Adapter.Data?
+			if typeof(value) ~= "buffer" then
+				return nil
+			end
+			return { p = { n = tonumber(buffer.tostring(value)) or 0 } }
+		end,
+		lock = function(_: any, metadata: { [string]: any }?): Adapter.Lock
+			return { job = if type(metadata) == "table" then metadata.JobId else nil }
+		end,
+	}
+	const version = function(n: number, writer: string?): any
+		return {
+			id = "v",
+			createdMs = 0,
+			value = buffer.fromstring(tostring(n)),
+			userIds = {},
+			metadata = if writer then { JobId = writer } else {},
+			deleted = false,
+		}
+	end
+	Ledger.checkWrite(ledger, scheduler, jobOf, {
+		store = "S",
+		key = "k",
+		previous = version(1, "job-A"),
+		version = version(2, "job-A"),
+		writer = "A",
+	}, format)
+	Spec.equal(ledger.violations, {})
+	Ledger.checkWrite(ledger, scheduler, jobOf, {
+		store = "S",
+		key = "k",
+		previous = version(2, "job-A"),
+		version = version(3, "job-B"),
+		writer = "B",
+	}, format)
+	Spec.equal(#ledger.violations, 1)
+	Spec.equal(ledger.violations[1].invariant, "foreign-write")
 	Spec.equal(ledger.violations[1].detail, "B changed Data while the lock was held by job-A")
 end)
 

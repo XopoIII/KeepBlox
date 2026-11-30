@@ -79,6 +79,19 @@ lands only while the record still vouches for the beat.
 - `tests/unit/Lease.luau`: "Lease: a live owner whose beats hang is not taken for dead"
 - `tests/unit/Lock.luau`: "Lock: a takeover on the beat's word lands only while the record vouches for the beat"
 
+## A dead owner is taken without its beat
+
+A server that dies without a MemoryStore beat behind it does not keep its keys. A record whose own write
+time (`DataStoreKeyInfo.UpdatedTime`, the service's clock) is `death` old is taken at once; one that is
+still fresh is taken after `noBeatSteal` (60 s) of a lease that does not move, since an owner with no
+beat writes every `renewFallback` (30 s), with room for a call that takes its time. A late write from an owner that was only unreachable, not
+dead, is fenced by the load count.
+
+- `tests/scenario/KeepBlox.luau`: "KeepBlox: without MemoryStore, a dead owner whose record is old is taken at once"
+- `tests/scenario/KeepBlox.luau`: "KeepBlox: without MemoryStore, a fresh dead owner is taken within noBeatSteal, never locked out"
+- `tests/scenario/KeepBlox.luau`: "KeepBlox: without MemoryStore, a live owner hands over and is not taken for dead"
+- `tests/unit/Fallback.luau`: "Upkeep: without MemoryStore a session writes at renewFallback, not renew"
+
 ## An acknowledged save is never lost
 
 When `profile:save()` returns `true`, or a release finishes, that data is in the store, and no later

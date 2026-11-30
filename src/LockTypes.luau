@@ -8,6 +8,10 @@ export type Owner = {
 	--> Our lease number, when the owner is a KeepBlox session; nil for a ProfileStore owner.
 	lease: number?,
 	lastUpdate: number?,
+	--> When the service last wrote the record, in Unix seconds (`DataStoreKeyInfo.UpdatedTime`), or nil
+	--> when the call did not say. It is the service's clock, so a newcomer may compare it with its own;
+	--> no owner in between is trusted for it.
+	updatedAt: number?,
 	loadCount: number,
 	--> The owner beats in MemoryStore (see Lease).
 	memory: boolean,

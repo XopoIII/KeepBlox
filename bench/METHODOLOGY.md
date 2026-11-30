@@ -14,19 +14,30 @@ leave and every 60 s, and everyone saved on BindToClose, with no lock.
 library the way its own documentation tells a game to: load on join, release on leave, kick when the
 session ends. An adapter translates, it never adds behaviour. Libraries with no "saved, with this data"
 signal are acknowledged at the service boundary: a write the library made commits while its session is
-live, and the data that write stored counts as acknowledged (it is exactly what the store holds).
+live, and the data that write stored counts as acknowledged (it is exactly what the store holds). Carry
+runs its session from the engine's player list, so its adapter joins a Player for the key and leaves it
+to release, as a game does.
 
-**The scenarios** (`tests/sim/Scenarios.luau`): a player leaves and rejoins elsewhere (`rejoin`), arrives
-on another server before the old one noticed (`handoff`), their server crashes (`crash`), their server
-is cut off from MessagingService (`partitioned`), three servers want the same key (`thirdRequester`), 50
-players on a closing server (`shutdown`), the data store fails for minutes (`outage`), the game writes a
-value the store cannot hold (`poison`), and everything at once for many players (`soup`).
+**Measured separately.** A library under *Measured separately* is not one games use in numbers: it is
+one ModuleScript, pinned to a commit, with no release and no package. It is measured anyway, with the
+same adapters, scenarios and seeds, because a claim about size and speed is answered with numbers rather
+than an opinion.
+
+**The scenarios** (`tests/sim/Scenarios.luau`, and `tests/sim/Beatless.luau` for the ones with no
+MemoryStore at all): a player leaves and rejoins elsewhere (`rejoin`), arrives on another server before
+the old one noticed (`handoff`), their server crashes (`crash`), their server is cut off from
+MessagingService (`partitioned`), three servers want the same key (`thirdRequester`), 50 players on a
+closing server (`shutdown`), the data store fails for minutes (`outage`), the data store is still down
+when a shutdown runs out of time (`stranded`), the game writes a value the store cannot hold (`poison`),
+and everything at once for many players (`soup`).
 
 **The columns.**
 - *Violations*: breaches the ledger (`tests/sim/Ledger.luau`) saw. `ack-lost`: a save the library
   acknowledged was later missing. `foreign-write`: a server changed the data while another held the lock.
   `load-count-backwards`: the session counter went back. For a library that keeps no lock in the stored
-  value (DataStore2, and the game with no library), only `ack-lost` applies.
+  value (DataStore2, and the game with no library), only `ack-lost` applies. A library that keeps the
+  lock in the version's metadata instead of the value (Carry) is read there, so `foreign-write` applies
+  to it too.
 - *Progress lost*: the most steps of play a reload did not have. It is measured only on loads that
   succeed, so read it with *player locked out*: a library whose lock outlives a crashed server (for
   10 or 30 minutes) loses nothing on paper because the player cannot load at all.

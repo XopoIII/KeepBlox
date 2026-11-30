@@ -55,6 +55,11 @@ not saved: Data: about 5200000 bytes, still over the 4194304 byte limit when com
   each profile is stored uncompressed the next time its data changes and is saved.
 - **Buffers are never compressed.** Data that holds a buffer anywhere is stored as it is, because the
   JSON text cannot carry buffers.
+- **A compressed save encodes the profile one more time.** The check that measures the data produces a
+  text for spotting changes, not JSON, so it cannot be reused; the save that crosses the threshold pays
+  a second encode of the whole profile. `bench/Run` measures it beside the compression: at 1 MB the
+  encode is the larger of the two by far, so compress the profiles that need the room, not every
+  profile.
 - `above` must be a positive number of bytes, and the store needs the engine's compression (the real
   services have it).
 

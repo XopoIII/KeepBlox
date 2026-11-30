@@ -285,6 +285,7 @@ declare namespace KeepBlox {
 		shutdownDeadline: number;
 		heartbeat: number;
 		renewFallback: number;
+		noBeatSteal: number;
 		snapshotBytes: number;
 		snapshotTtl: number;
 	}

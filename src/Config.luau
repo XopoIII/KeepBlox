@@ -38,6 +38,11 @@ export type Config = {
 	--> Seconds between writes of a profile no MemoryStore snapshot covers (too large, holding buffers,
 	--> or MemoryStore down): then this, not `renew`, is the most play a crash can lose.
 	renewFallback: number,
+	--> Seconds a newcomer waits, with no beat from the owner, on a lease that does not move before it takes
+	--> the key. An owner without a beat writes at `renewFallback` (see Lease), so this must outlast that
+	--> write and the longest a call can take, or a slow owner is taken for a dead one; `Config.resolve`
+	--> keeps it above the fallback.
+	noBeatSteal: number,
 	--> Bytes a profile's snapshot in MemoryStore may take at every beat: its whole data up to this size,
 	--> or for a larger profile its edits since it was stored (see Snapshots). The experience's MemoryStore
 	--> holds about 1.2 KB per player in all.
@@ -64,6 +69,7 @@ export type Overrides = {
 	shutdownDeadline: number?,
 	heartbeat: number?,
 	renewFallback: number?,
+	noBeatSteal: number?,
 	snapshotBytes: number?,
 	snapshotTtl: number?,
 	[string]: never,
@@ -85,6 +91,7 @@ Config.DEFAULT = table.freeze({
 	shutdownDeadline = 25,
 	heartbeat = 4,
 	renewFallback = 30,
+	noBeatSteal = 60,
 	snapshotBytes = 1000,
 	snapshotTtl = 900,
 } :: Config)
@@ -107,6 +114,10 @@ function Config.resolve(overrides: Overrides?): Config
 	assert(config.writeSpacing <= config.renew, "KeepBlox: writeSpacing must not exceed renew")
 	-- A fallback slower than the renewal itself would be no fallback.
 	config.renewFallback = math.min(config.renewFallback, config.renew)
+	-- A steal with no beat must outlast the owner's fallback write, or a live owner is taken for a dead
+	-- one; a store that slows its fallback gets the longer wait without asking for it.
+	config.noBeatSteal =
+		math.min(math.max(config.noBeatSteal, config.renewFallback + 2 * config.heartbeat), config.death)
 	return config
 end
 

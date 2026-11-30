@@ -48,9 +48,20 @@ function Upkeep.beat(internals: Internals, beating: { ok: boolean, sentAt: numbe
 	const function trusted(context: Session.Context, sentAt: number): boolean
 		return clock.now() - sentAt <= 1.5 * context.config.heartbeat
 	end
+	-- A profile no snapshot covers is written at `renewFallback`, so a crash loses no more than that.
+	-- It does not wait on the beat: MemoryStore down is exactly when the fallback is what protects it.
+	const function fallback(context: Session.Context)
+		const soonest = clock.now() + context.config.renewFallback
+		for _, session in internals.sessions do
+			if not session.snapshotted and session.nextRenew > soonest then
+				session.nextRenew = soonest
+			end
+		end
+	end
 	const function once()
 		const context = internals.context()
 		if not Lease.available(context) then
+			fallback(context)
 			return
 		end
 		const sentAt = clock.now()
@@ -67,13 +78,7 @@ function Upkeep.beat(internals: Internals, beating: { ok: boolean, sentAt: numbe
 			end
 		end
 		beating.ok = landed
-		-- A profile no snapshot covers is written at `renewFallback`, so a crash loses no more than that.
-		const soonest = clock.now() + context.config.renewFallback
-		for _, session in internals.sessions do
-			if not session.snapshotted and session.nextRenew > soonest then
-				session.nextRenew = soonest
-			end
-		end
+		fallback(context)
 		for key, fence in requested or {} do
 			const session = internals.sessions[key]
 			if session == nil and fence ~= true and internals.ended[key] ~= fence then

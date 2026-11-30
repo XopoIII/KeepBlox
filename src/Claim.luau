@@ -17,6 +17,7 @@
 ---
 --- A value that is not a profile is never overwritten: it is copied to "<store>__quarantine" and the
 --- load fails with "foreign".
+const Asking = require("./Asking")
 const Call = require("./Call")
 const Gate = require("./Gate")
 const Lease = require("./Lease")
@@ -46,38 +47,6 @@ const Claim = {}
 -- Seconds between tries while a live owner hands over, for the first HAND_OVER_QUICK seconds.
 const HAND_OVER_POLL = 0.5
 const HAND_OVER_QUICK = 15
-
-const function ask(context: Session.Context, owner: Lock.Owner)
-	const guid = owner.session[3]
-	if type(guid) ~= "string" then
-		return -- A ProfileService-era session has no GUID to message; polling will do.
-	end
-	context.services.clock.spawn(function()
-		pcall(function()
-			context.services.messaging:PublishAsync(`PS_{guid}`, { LoadCount = owner.loadCount, EndSession = true })
-		end)
-	end)
-end
-
-const function quarantine(context: Session.Context, storeName: string, key: string, value: any)
-	context.report(
-		key,
-		"the stored value is not a profile; it was copied to quarantine and left untouched",
-		"quarantine"
-	)
-	pcall(function()
-		const aside = context.services.dataStores:GetDataStore(`{storeName}__quarantine`)
-		aside:SetAsync(key, { value = value, at = context.services.clock.time(), jobId = context.identity.jobId })
-	end)
-end
-
--- `mode` for a steal on the word of the owner's beat: it lands only while the record vouches for the
--- beat (see Lock).
-const function onBeat(mode: Lock.Mode?): Lock.Mode
-	const beat: Lock.Mode = if mode then table.clone(mode) else {}
-	beat.byBeat = true
-	return beat
-end
 
 --> Claims `key`, yielding until it is ours or the claim fails.
 function Claim.open(
@@ -142,7 +111,7 @@ function Claim.open(
 					template,
 					clock.time(),
 					steal,
-					if steal and byBeat then onBeat(mode) else mode,
+					if steal and byBeat then Asking.onBeat(mode) else mode,
 					info
 				)
 				claim = outcome
@@ -170,7 +139,7 @@ function Claim.open(
 				end
 				return { ok = true, taken = outcome }
 			elseif outcome.kind == "foreign" then
-				quarantine(context, storeName, key, outcome.value)
+				Asking.quarantine(context, storeName, key, outcome.value)
 				return { ok = false, reason = "foreign" }
 			elseif outcome.kind == "outbid" then
 				return { ok = false, reason = "outbid" }
@@ -188,6 +157,10 @@ function Claim.open(
 			const owner = outcome.owner
 			const now = clock.now()
 			const guid = tostring(owner.session[3])
+			-- The record's own write time is the service's clock, so an owner that has not written for
+			-- `death` may be judged dead at once, by a clock no server in between chose (UpdatedTime).
+			const deadAfter = if owner.lease == nil then config.profileStoreDead else config.death
+			const aged = owner.updatedAt ~= nil and clock.time() - owner.updatedAt >= deadAfter
 			local watch = observed
 			if mode and mode.quiet then
 				-- Never ask: fail while the owner lives, take the key only once it is proven dead.
@@ -210,8 +183,15 @@ function Claim.open(
 				end
 				const current = watch :: Observed
 				-- A beat that moves is a live owner; one that stopped is a dead one (see Lease).
-				const verdict = if owner.memory
-					then Lease.judge(context, tostring(owner.session[2]), key, current.beat, false)
+				const verdict = if aged
+					then "dead"
+					elseif owner.memory then Lease.judge(
+						context,
+						tostring(owner.session[2]),
+						key,
+						current.beat,
+						false
+					)
 					else "unknown"
 				if verdict == "alive" then
 					return { ok = false, reason = "inUse" }
@@ -222,8 +202,12 @@ function Claim.open(
 							then owner.lastUpdate ~= nil and clock.time() - owner.lastUpdate > config.profileStoreDead
 							else now - current.since >= config.death
 				if dead then
-					const expect: Lock.Expected =
-						{ guid = guid, loadCount = owner.loadCount, lease = owner.lease, byBeat = verdict == "dead" }
+					const expect: Lock.Expected = {
+						guid = guid,
+						loadCount = owner.loadCount,
+						lease = owner.lease,
+						byBeat = verdict == "dead" and not aged,
+					}
 					mode = { quiet = true, expect = expect } :: Lock.Mode
 					continue
 				elseif owner.lease == nil then
@@ -242,7 +226,7 @@ function Claim.open(
 					beat = { asked = false, loadCount = owner.loadCount } :: Lease.Watch,
 				}
 				observed = watch
-				ask(context, owner)
+				Asking.owner(context, owner)
 			elseif owner.lease ~= watch.lease then
 				watch.lease = owner.lease
 				watch.since = now
@@ -250,8 +234,9 @@ function Claim.open(
 			const current = watch :: Observed
 			-- The owner's MemoryStore beat, when it keeps one, decides (see Lease): as just looked at while
 			-- waiting, or looked at now.
-			const verdict = if owner.memory
-				then Lease.recent(context, current.beat) or Lease.judge(
+			const verdict = if aged
+				then "dead"
+				elseif owner.memory then Lease.recent(context, current.beat) or Lease.judge(
 					context,
 					tostring(owner.session[2]),
 					key,
@@ -259,7 +244,7 @@ function Claim.open(
 					true
 				)
 				else "unknown"
-			byBeat = verdict ~= "unknown"
+			byBeat = verdict ~= "unknown" and not aged
 			if verdict == "dead" then
 				steal = true
 			elseif verdict ~= "unknown" then
@@ -281,7 +266,11 @@ function Claim.open(
 				const stale = owner.lastUpdate ~= nil and clock.time() - owner.lastUpdate > config.profileStoreDead
 				steal = stale or now - current.askedAt >= config.profileStoreSteal
 			else
-				steal = now - current.since >= config.death
+				-- An owner with no beat writes at `renewFallback` (see Lease), so a lease that stands still
+				-- for `noBeatSteal` is a dead owner: the key is not held for `death` for it. An owner that
+				-- vouches for a beat this server cannot read may be writing every `renew`, so `death` holds.
+				const limit = if owner.memory then config.death else config.noBeatSteal
+				steal = now - current.since >= limit
 			end
 			if steal then
 				continue

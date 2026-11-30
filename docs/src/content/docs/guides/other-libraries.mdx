@@ -109,9 +109,26 @@ Suphi [t/2425597](https://devforum.roblox.com/t/2425597) (`pN #m` is page N, pos
 | Complaint | Source | Why it does not apply |
 |---|---|---|
 | Breaks under Deferred events | DS2#142 | KeepBlox connects to no engine signal except BindToClose; its own signals call listeners directly. |
-| MemoryStore throttling closes sessions | Suphi p7 #134, p11 #209 | KeepBlox's lock lives in the DataStore record. Its MemoryStore heartbeat only speeds up hand-overs and takeovers: when MemoryStore is throttled or down, no session closes, and the lease rule takes over. |
+| MemoryStore throttling closes sessions | Suphi p7 #134, p11 #209 | KeepBlox's lock lives in the DataStore record. Its MemoryStore heartbeat only speeds up hand-overs and takeovers: when MemoryStore is throttled or down, no session closes. A dead owner's key is taken within `noBeatSteal` (60 s) of a lease that does not move, and at once when the record's own write time is already `death` old — the service's clock, not another server's. | `tests/scenario/KeepBlox.luau` (`noBeatCrash`, `noBeatSoon`), `tests/unit/Fallback.luau` |
 | SubscribeAsync hangs in Team Test | PStore p5 #93 | the hand-over subscription never holds up a load (`Upkeep.listen`). |
 | Lock scope differs between Studio and live | Suphi p7 #128 | the lock is part of the record; Studio without API access never touches a live key. |
+
+## Measured, not reported
+
+Carry (`YarikSuperpro/Carry`) has no issue list to collect: it is one ModuleScript published on the
+DevForum in September 2026, with no tests and no package. It is held to the same scenarios all the same,
+behind `bench/adapters/CarryAdapter.luau`, and reported in the appendix *Measured separately* of
+`bench/Benchmarks.md`. Three results are worth recording.
+
+| Complaint | Source | KeepBlox | Spec |
+|---|---|---|---|
+| A crashed server keeps the key for its full 300 s lease, and every rejoin into that key fails: five one-minute attempts, then the player is kicked | Carry, the `crash` scenario in `bench/Benchmarks.md` (20 of 40 rejoins failed, 20 seeds) | a dead server is known by its MemoryStore beat standing still for two beats, and its keys are taken within about 12 s | `tests/scenario/KeepBlox.luau`, `bench/Benchmarks.md` |
+| Three servers ask for one key at once: the one that never gets a reply waits up to a minute before it is kicked | Carry, the `thirdRequester` scenario in `bench/Benchmarks.md` (slowest open 64.1 s) | the newest request wins, and the others take their turn: 4.5 s at worst | `tests/scenario/KeepBlox.luau` |
+| It writes every 60 s, and so spends 61 reads and 61 writes per player-hour against KeepBlox's 13 and 13 | Carry, the cost table in `bench/Benchmarks.md` | writes every 300 s and puts the play in the MemoryStore beat, which is its own quota | `bench/Benchmarks.md` |
+
+None of that is a reason to dismiss it: its promise is a persistence mechanism small enough to read and
+fork, and it is one. What it does not promise, and does not have, is the beat that makes a crash cost
+seconds rather than minutes.
 
 ## Still open
 

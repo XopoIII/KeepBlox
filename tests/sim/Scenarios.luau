@@ -3,6 +3,7 @@
 --- and an adapter and returns the simulation's report; `Scenarios.soak` runs one over many seeds and
 --- keeps the worst of every metric, so a spec can state a bound that holds for all of them.
 const Adapter = require("./Adapter")
+const Beatless = require("./Beatless")
 const Ledger = require("./Ledger")
 const Simulation = require("./Simulation")
 
@@ -240,6 +241,11 @@ Scenarios.byName = {
 	thirdRequester = Scenarios.thirdRequester,
 	shutdown = Scenarios.shutdown,
 	outage = Scenarios.outage,
+	noBeat = Beatless.noBeat,
+	noBeatCrash = Beatless.noBeatCrash,
+	noBeatSoon = Beatless.noBeatSoon,
+	noBeatPartitioned = Beatless.noBeatPartitioned,
+	stranded = Beatless.stranded,
 	poison = Scenarios.poison,
 	soup = Scenarios.soup,
 } :: { [string]: Scenario }

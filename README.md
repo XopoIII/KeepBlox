@@ -19,7 +19,7 @@ KeepBlox keeps session-locked player profiles on DataStore. It reads and writes 
 ProfileStore and speaks its lock protocol, so a game can switch by changing one `require`, run old and
 new servers side by side during the rollout, and switch back.
 
-> **Status: 0.9.11.** Everything below is proven in the simulator, against ProfileStore, five other
+> **Status: 0.10.0.** Everything below is proven in the simulator, against ProfileStore, five other
 > libraries and a game with no library. It is also checked on Roblox's real DataStore, MessagingService
 > and MemoryStore in a private test experience (`tests/live`), overload included. It runs in one live
 > public game (Grabby Pit) since early October 2026. That is one game and a short time: try it in a test
@@ -36,6 +36,8 @@ virtual servers and random fault schedules:
 - A hand-over request never ends the wrong session, a load that gives up never leaves its server holding
   the key, and a live server whose MemoryStore hangs is never taken for dead.
 - A crash loses about one 4 s heartbeat of play: each beat carries a snapshot the next server takes.
+- A dead server's keys are taken even when MemoryStore is down: at once when its record is already old,
+  and otherwise within `noBeatSteal` (60 s) of a lease that does not move.
 - A failed load never writes; data that is not a profile is quarantined, never overwritten.
 - A server that loses the session freezes its copy at once, so trades and purchases stop on stale data.
 - One bad value (NaN, bad UTF-8, a cycle) never costs the play around it: it is repaired in what is
@@ -116,7 +118,7 @@ local store = KeepBlox.store("Profiles", {
 
 ## Install
 
-- **Wally:** `KeepBlox = "xopoiii/keepblox@0.9.11"` under `[server-dependencies]`.
+- **Wally:** `KeepBlox = "xopoiii/keepblox@0.10.0"` under `[server-dependencies]`.
 - **pesde:** `pesde add xopoiii/keepblox -t roblox_server -a KeepBlox`.
 - **Studio:** `KeepBlox.rbxm` from the [latest release](https://github.com/XopoIII/KeepBlox/releases/latest).
 

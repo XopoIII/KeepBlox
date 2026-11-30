@@ -9,7 +9,18 @@ const ProfileStoreAdapter = require("@sim/ProfileStoreAdapter")
 const Scenarios = require("@sim/Scenarios")
 const process = require("@lune/process")
 
-const ORDER = { "rejoin", "handoff", "crash", "partitioned", "thirdRequester", "shutdown", "outage", "poison", "soup" }
+const ORDER = {
+	"rejoin",
+	"handoff",
+	"crash",
+	"partitioned",
+	"thirdRequester",
+	"shutdown",
+	"outage",
+	"stranded",
+	"poison",
+	"soup",
+}
 
 -- Rival adapters read their library when required, so only the one asked for is loaded.
 const LIBRARIES: { [string]: () -> any } = {
@@ -40,11 +51,19 @@ const LIBRARIES: { [string]: () -> any } = {
 	Suphi = function(): any
 		return require("./adapters/SuphiAdapter")
 	end,
+	Carry = function(): any
+		return require("./adapters/CarryAdapter")
+	end,
 }
 
 const seeds = tonumber(process.args[1]) or 20
 const pick = LIBRARIES[process.args[2] or "KeepBlox"]
-assert(pick, `the library is one of: KeepBlox, ProfileStore, Naive, Bare, ProfileService`)
+const names = {}
+for name in LIBRARIES do
+	table.insert(names, name)
+end
+table.sort(names)
+assert(pick, `the library is one of: {table.concat(names, ", ")}`)
 const adapter = pick()
 
 print(`{adapter.name}, seeds 1-{seeds}, worst case per scenario:\n`)
