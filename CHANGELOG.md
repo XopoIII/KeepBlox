@@ -3,6 +3,36 @@
 Every release is listed here, newest first. The format follows Keep a Changelog, and versions follow
 semantic versioning.
 
+## 0.10.1 - 2026-11-30
+
+A maintenance release. The lock, the record and its on-disk format are those of 0.10.0, so a rollout
+is safe in both directions.
+
+### Changed
+
+- **Tests and benchmarks run on LuneBlox 0.12.3**, from 0.12.2. It carries upstream Lune 0.11.2's
+  datatype fixes: `Vector2int16` and `Vector3int16` wrap their arithmetic and raise Roblox's
+  divide-by-zero error instead of panicking; `BrickColor` returns Medium stone grey for unknown names
+  and numbers, keeps the number of colors that share a name and takes zero-based palette indices;
+  `CFrame.lookAt`, `lookAlong` and `new(pos, lookAt)` no longer produce NaN when looking straight up
+  or down, and `fromAxisAngle` normalizes its axis; `NumberSequence.new` and `ColorSequence.new`
+  validate their keypoints; `PhysicalProperties.new` clamps its components to Roblox's ranges;
+  `Color3` gains `GetLuminance`, `GetContrastRatio` and `GetContrastingColor`; instance reference
+  properties accept nil; and creating and destroying instances from several threads no longer
+  races. The `@lune` typedef alias follows the runtime.
+- **Every other tool, action and documentation dependency was checked and is already the latest
+  stable release**: rojo 7.7.1, luau-lsp 1.70.1, selene 0.32.0, stylua 2.6.0, lefthook 2.2.4,
+  wally 0.3.2, pesde 0.7.6, `actions/checkout` 7.0.1, `setup-node` 7.1.0, `upload-pages-artifact`
+  5.0.0, `deploy-pages` 5.0.1 and `CompeyDev/setup-rokit` 0.2.1, and the documentation site's Astro
+  7.4.13, Starlight 0.43.2, sharp 0.35.6, `starlight-links-validator` 0.27.1, `starlight-llms-txt`
+  0.12.0 and `postcss-selector-parser` 7.2.1.
+
+### Evidence
+
+- 521 specs pass on LuneBlox 0.12.3.
+- The type check is clean under both solvers, and the version, strict, file-size, English, format
+  and lint gates pass; the pesde and Wally packages carry every file of `src/`.
+
 ## 0.10.0 - 2026-11-30
 
 A release about what happens when MemoryStore is not there. The lock, the record and its on-disk format
