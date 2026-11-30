@@ -5,6 +5,23 @@ semantic versioning.
 
 ## Unreleased
 
+## 0.9.11 - 2026-11-30
+
+A maintenance release. The library, its API and the on-disk format are those of 0.9.10.
+
+### Changed
+
+- **Tests and benchmarks run on LuneBlox 0.12.2**, from 0.12.1. The update moves Luau from 0.747 to
+  0.748, the release the Roblox client 0.748.0.7481526 runs: the fast flag table is regenerated
+  against that client and holds 33 flags, 32 of them enabled, and the solver builds its embedded
+  builtin definitions with methods. `mlua` 0.12.3 takes the bindings from crates.io rather than a
+  pinned commit, and the `@lune` typedef alias follows the runtime.
+- **The tools are refreshed**: pesde 0.7.6 from 0.7.5 and lefthook 2.2.4 from 2.2.2. Rojo, luau-lsp,
+  selene, stylua and wally were checked and are already the latest stable releases, and so are the
+  workflow actions.
+- **Documentation dependencies are refreshed**: Starlight 0.43.2, sharp 0.35.6 and
+  `starlight-links-validator` 0.27.1, with Astro at 7.4.13 and the lockfile regenerated.
+
 ## 0.9.10 - 2026-11-23
 
 A maintenance release. The library, its API and the on-disk format are those of 0.9.9.
