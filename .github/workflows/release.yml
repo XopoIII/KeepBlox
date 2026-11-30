@@ -1,6 +1,6 @@
 # A pushed tag drafts the release: the model is built and attached, and the notes start from the
 # changelog entry. The draft is then filled in by hand (summary, docs link, Evidence, Known-not-fixed,
-# Install — see CLAUDE.md) and published; wally and pesde are published after it, also by hand,
+# Install — see AGENTS.md) and published; wally and pesde are published after it, also by hand,
 # because a published package version cannot be replaced.
 name: Release
 
