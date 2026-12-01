@@ -39,13 +39,21 @@ const WALK_LIMIT = 128 * 1024
 
 const Snapshots = {}
 
+--> The size past which a profile is not walked at every beat, and its saves are compared by copy.
+Snapshots.WALK_LIMIT = WALK_LIMIT
+
 --> Notes that the store now holds `data` (as stored: at the plan's `write` version, maybe packed), whose
 --> encoding is `encoded`. A copy of it is kept to make snapshot edits against, when it is small enough.
 function Snapshots.stored(context: Types.Context, session: Types.Session, encoded: Validate.Encoded, data: any)
-	session.storedText = encoded.text
+	const text = encoded.text
+	session.storedText = text
 	session.storedSize = encoded.size
-	session.base = if encoded.size <= WALK_LIMIT and data ~= nil
-		then { text = encoded.text, data = Record.copy(Codec.unpack(context.services.codec, data)), print = nil }
+	--> No text means a profile too large to snapshot: its next save is compared against this copy.
+	session.storedCopy = if text == nil then data else nil
+	session.base = if text ~= nil
+			and encoded.size <= WALK_LIMIT
+			and data ~= nil
+		then { text = text, data = Record.copy(Codec.unpack(context.services.codec, data)), print = nil }
 		else nil
 end
 
@@ -118,7 +126,11 @@ function Snapshots.take(
 		const data, encoded, play = storable(context, session, pause)
 		if encoded == nil or encoded.hasBuffer then
 			continue
-		elseif encoded.text == session.storedText then
+		end
+		const text = encoded.text
+		if text == nil then
+			continue -- too large to snapshot, and so compared by copy instead
+		elseif text == session.storedText then
 			taken.covered[session] = true
 			continue
 		end
@@ -138,9 +150,9 @@ function Snapshots.take(
 		if total + size > share then
 			continue
 		end
-		if encoded.text ~= session.snapText then
+		if text ~= session.snapText then
 			session.snapSeq += 1
-			session.snapText = encoded.text
+			session.snapText = text
 		end
 		const processed = session.inbox:processed()
 		const consumed = {}
@@ -148,7 +160,7 @@ function Snapshots.take(
 			table.insert(consumed, index)
 		end
 		session.good = {
-			text = encoded.text,
+			text = text,
 			size = encoded.size,
 			hasBuffer = encoded.hasBuffer,
 			data = data,

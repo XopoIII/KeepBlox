@@ -79,8 +79,8 @@ const MUTANTS: { Mutant } = {
 	},
 	{
 		file = "src/Claim.luau",
-		from = "\t\t\telse\n\t\t\t\tsteal = now - current.since >= config.death",
-		to = "\t\t\telse\n\t\t\t\tsteal = now - current.since >= config.death / 4",
+		from = "\t\t\t\tconst limit = if owner.memory then config.death else config.noBeatSteal",
+		to = "\t\t\t\tconst limit = if owner.memory then config.death / 4 else config.noBeatSteal",
 		breaks = "a slow owner is not taken for a dead one",
 	},
 	{
@@ -114,13 +114,13 @@ const MUTANTS: { Mutant } = {
 		breaks = "a session that lost the key freezes (guarantee 6)",
 	},
 	{
-		file = "src/Validate.luau",
+		file = "src/ValidateEncode.luau",
 		from = "if utf8.len(value) == nil then",
 		to = "if false then",
 		breaks = "a string that is not UTF-8 is refused before the write (guarantee 7)",
 	},
 	{
-		file = "src/Validate.luau",
+		file = "src/ValidateEncode.luau",
 		from = "if state.open[value] then",
 		to = "if false and state.open[value] then",
 		breaks = "a cycle is refused, not recursed into",
@@ -180,9 +180,9 @@ const MUTANTS: { Mutant } = {
 		breaks = "a copy shares no table with the data (a snapshot does not change after it is taken)",
 	},
 	{
-		file = "src/Validate.luau",
-		from = '\t\ttable.insert(state.chunks, table.concat(parts, ",", 1, state.count))\n\t\tstate.count = 0',
-		to = '\t\ttable.insert(state.chunks, table.concat(parts, ",", 1, state.count - 1))\n\t\tstate.count = 0',
+		file = "src/ValidateEncode.luau",
+		from = '\t\ttable.insert(state.chunks, table.concat(state.parts, "", 1, state.count))\n\t\tstate.count = 0',
+		to = '\t\ttable.insert(state.chunks, table.concat(state.parts, "", 1, state.count - 1))\n\t\tstate.count = 0',
 		breaks = "a large value's text keeps every part (its text decides whether it is written)",
 	},
 	{

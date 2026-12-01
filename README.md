@@ -3,7 +3,7 @@
 
 # KeepBlox
 
-**Player data for Roblox that loses nothing, fails loudly, and never stutters a frame.**
+**Player data for Roblox that loses nothing, fails loudly, and never stalls a frame with its own work.**
 
 [![License](https://img.shields.io/github/license/XopoIII/KeepBlox?style=flat-square&color=%232f9e62)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/XopoIII/KeepBlox?style=flat-square&color=%232f9e62)](https://github.com/XopoIII/KeepBlox/releases/latest)
@@ -19,7 +19,7 @@ KeepBlox keeps session-locked player profiles on DataStore. It reads and writes 
 ProfileStore and speaks its lock protocol, so a game can switch by changing one `require`, run old and
 new servers side by side during the rollout, and switch back.
 
-> **Status: 0.10.1.** Everything below is proven in the simulator, against ProfileStore, five other
+> **Status: 0.10.2.** Everything below is proven in the simulator, against ProfileStore, five other
 > libraries and a game with no library. It is also checked on Roblox's real DataStore, MessagingService
 > and MemoryStore in a private test experience (`tests/live`), overload included. It runs in one live
 > public game (Grabby Pit) since early October 2026. That is one game and a short time: try it in a test
@@ -118,7 +118,7 @@ local store = KeepBlox.store("Profiles", {
 
 ## Install
 
-- **Wally:** `KeepBlox = "xopoiii/keepblox@0.10.1"` under `[server-dependencies]`.
+- **Wally:** `KeepBlox = "xopoiii/keepblox@0.10.2"` under `[server-dependencies]`.
 - **pesde:** `pesde add xopoiii/keepblox -t roblox_server -a KeepBlox`.
 - **Studio:** `KeepBlox.rbxm` from the [latest release](https://github.com/XopoIII/KeepBlox/releases/latest).
 

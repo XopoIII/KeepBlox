@@ -114,6 +114,54 @@ function Record.copy(value: any): any
 	return if ok then result else copyShared(value, {})
 end
 
+-- How many tables are compared between two calls of `pause`.
+const PAUSE_EVERY = 512
+
+--> Whether two stored values are equal, without building anything: a large profile's new copy is
+--> compared against the one the store holds, so an unchanged profile costs no text. `pause`, if given,
+--> is called every few hundred tables, so a comparison of a large profile is spread over frames.
+function Record.equal(a: any, b: any, pause: (() -> ())?): boolean
+	local remaining = PAUSE_EVERY
+	const function same(x: any, y: any): boolean
+		const kind = type(x)
+		if kind ~= type(y) then
+			return false
+		elseif kind == "table" then
+			for key, item in x do
+				if not same(item, y[key]) then
+					return false
+				end
+			end
+			for key in y do
+				if x[key] == nil then
+					return false
+				end
+			end
+			remaining -= 1
+			if remaining <= 0 then
+				remaining = PAUSE_EVERY
+				if pause then
+					pause()
+				end
+			end
+			return true
+		elseif kind == "buffer" then
+			const length = buffer.len(x)
+			if length ~= buffer.len(y) then
+				return false
+			end
+			for index = 0, length - 1 do
+				if buffer.readu8(x, index) ~= buffer.readu8(y, index) then
+					return false
+				end
+			end
+			return true
+		end
+		return x == y
+	end
+	return same(a, b)
+end
+
 --> Fills string keys missing from `target` with copies from `template`, recursively into tables both
 --> hold (ProfileStore's Reconcile). Existing values are never replaced, and array items are left alone.
 function Record.reconcile(target: { [any]: any }, template: { [any]: any })

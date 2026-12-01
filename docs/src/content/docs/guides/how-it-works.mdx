@@ -158,10 +158,12 @@ A large profile saves less often, to stay inside the key's write throughput: at 
 
 ## Saving across frames
 
-A write starts by copying `profile.Data` (fast). The copy is then checked and encoded in slices
+A write starts by copying `profile.Data` (fast). The copy is then checked in slices
 (`src/Validate.luau`): after every 2 ms of CPU time, the check yields and lets a frame pass. A large
 profile is checked over several frames and never stalls one. The encoding is compiled natively; it also
-tells whether the data changed since the last save, so an unchanged profile is not written.
+tells whether the data changed since the last save, so an unchanged profile is not written. A profile
+too large to snapshot builds no text at all: its copy is compared with the copy the store holds. The
+engine still serializes the value at the write itself (see [Large profiles](/KeepBlox/guides/large-profiles/)).
 
 ## Hand-over
 

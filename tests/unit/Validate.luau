@@ -1,4 +1,5 @@
 --!strict
+const Record = require("@keepblox/Record")
 const Spec = require("../Spec")
 const Validate = require("@keepblox/Validate")
 
@@ -116,8 +117,47 @@ Spec.test("Validate: a value of many parts is joined exactly as a small one", fu
 			items[index] = index
 		end
 		const encoded = Validate.check(items, "Data", nil, function() end)
-		Spec.equal((encoded :: any).text, "[," .. table.concat(items, ",") .. ",]", `{count} items`)
+		Spec.equal((encoded :: any).text, "[" .. table.concat(items, ",") .. "]", `{count} items`)
 	end
+end)
+
+Spec.test("Validate: a check without text measures and checks the same", function()
+	const data = {
+		b = { 1, 2.5, true, 'say "hi"\n' },
+		a = "x",
+		blob = buffer.fromstring("abc"),
+	}
+	const withText = Validate.check(data, "Data")
+	const without = Validate.check(data, "Data", nil, nil, false)
+	assert(withText and without, "accepted")
+	Spec.equal(without.text, nil, "no text")
+	Spec.equal(without.size, withText.size, "the same size")
+	Spec.equal(without.hasBuffer, withText.hasBuffer, "the same buffer flag")
+	Spec.equal(Validate.check({ x = 0 / 0 }, "Data", nil, nil, false), nil, "NaN is refused")
+	Spec.equal(Validate.check({ x = "\255" }, "Data", nil, nil, false), nil, "bad UTF-8 is refused")
+end)
+
+Spec.test("Record: equal finds changes without building anything", function()
+	const a = { x = 1, list = { "a", { k = true } }, blob = buffer.fromstring("ab") }
+	const copy = Record.copy(a)
+	Spec.truthy(Record.equal(a, copy), "a copy is equal")
+	Spec.truthy(Record.equal(a, a), "a value is equal to itself")
+
+	const nested = Record.copy(a)
+	nested.list[2].k = false
+	Spec.truthy(not Record.equal(a, nested), "a nested change shows")
+
+	const added = Record.copy(a)
+	added.extra = 1
+	Spec.truthy(not Record.equal(a, added), "an added key shows")
+
+	const removed = Record.copy(a)
+	removed.x = nil
+	Spec.truthy(not Record.equal(a, removed), "a removed key shows")
+
+	const blob = Record.copy(a)
+	buffer.writeu8(blob.blob, 0, 99)
+	Spec.truthy(not Record.equal(a, blob), "a changed buffer byte shows")
 end)
 
 return nil

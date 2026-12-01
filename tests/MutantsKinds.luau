@@ -58,7 +58,13 @@ return {
 		"a load that throws with its caller cancelled is a load's"
 	),
 	swap("src/Claim.luau", "`load attempt failed: {err}`, ", "load", "save", "a failed try of a load is a load's"),
-	swap("src/Claim.luau", 'and left untouched",\n\t\t', "quarantine", "load", "a quarantined value"),
+	swap(
+		"src/Asking.luau",
+		'"the stored value is not a profile; it was copied to quarantine and left untouched",\n\t\t',
+		"quarantine",
+		"load",
+		"a quarantined value"
+	),
 	swap("src/LetGo.luau", "was not given back: {err}`, ", "release", "load", "a key a load did not give back"),
 	swap(
 		"src/LetGo.luau",

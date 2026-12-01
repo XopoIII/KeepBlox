@@ -148,6 +148,7 @@ function Enter.session(
 		active = true,
 		releasing = false,
 		storedText = if encoded then encoded.text else "",
+		storedCopy = nil,
 		storedSize = if encoded then encoded.size else 0,
 		lastDataWrite = clock.now(),
 		-- The claim just wrote the key.

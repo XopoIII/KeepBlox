@@ -3,6 +3,44 @@
 Every release is listed here, newest first. The format follows Keep a Changelog, and versions follow
 semantic versioning.
 
+## 0.10.2 - 2026-12-01
+
+A release about what a large save costs. The lock, the record and its on-disk format are those of
+0.10.1, so a rollout is safe in both directions.
+
+### Changed
+
+- **A profile too large to snapshot is checked without building its text.** `Validate.check` can now
+  measure and validate without the text; `Session` uses that for a profile over `WALK_LIMIT`, and
+  compares its copy with the copy the store holds (`Record.equal`, no allocations) to spot a change.
+  At 1 MB the check drops from 52.9 ms of CPU to 26.2 ms in Studio (2026-12-01), and a save no longer
+  allocates the ~1 MB text and its chunks.
+- **A compressed save reuses the text the check built**, instead of encoding the profile a second
+  time: the JSON the check produces is the JSON Roblox stores, so compression adds only the Zstandard
+  call.
+- **`bench/Run`'s codec table is informative, not a gate.** It stands in for `HttpService:JSONEncode`
+  and `EncodingService`, which the engine runs natively; only the frame cost (the copy plus one slice)
+  is the guarantee.
+- **The frame claim says whose work it measures.** The README, the site and the guarantees now say
+  "never stalls a frame with its own work"; the engine still serializes what is stored, and
+  [Large profiles](/KeepBlox/guides/large-profiles/) explains that compression makes that value small.
+
+### Evidence
+
+- 523 specs pass, the type check is clean under both solvers, and the strict, file-size, English,
+  format and lint gates pass; the pesde and Wally packages carry all 64 files of `src/`.
+- The mutants of every changed file are killed: Record 3 of 3, Session 14 of 14, Snapshots 6 of 6,
+  Enter 10 of 10 and Validate 3 of 3.
+- Studio on a 1 MB profile: copy 5.9 ms, check 52.9 ms to 26.2 ms, `Record.equal` 4.2 ms,
+  `HttpService:JSONEncode` 9.5 ms. `bench/Run`'s 1 MB frame cost is 1.5 ms of copy plus a 2.2 ms slice.
+
+### Not done
+
+- **A live `UpdateAsync` comparison with ProfileStore in this Studio.** Data store writes are blocked
+  on the Studio's early-access channel (`zanimationplayerearlyaccess`, error 509), so the engine's
+  serialization was measured with `HttpService:JSONEncode` instead. A production-channel Studio or a
+  live server is where the engine's own write is measured.
+
 ## 0.10.1 - 2026-11-30
 
 A maintenance release. The lock, the record and its on-disk format are those of 0.10.0, so a rollout
