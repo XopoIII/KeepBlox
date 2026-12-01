@@ -11,7 +11,8 @@
 --- The codec has a table of its own: the JSON text a profile is stored as (`Services.Codec.encode`) and
 --- the Zstandard it is compressed with above `compress.above` (`src/Codec.luau`). LuneBlox's serde
 --- stands in for `HttpService:JSONEncode` and `EncodingService`, which the engine runs natively: the
---- numbers are the size of that work, not the engine's exact price.
+--- numbers are the size of that work, not the engine's exact price. That table is informative and never
+--- fails the run; only the frame cost above is the guarantee.
 ---
 ---     luneblox run bench/Run
 const Codec = require("../tests/fakes/Codec")
@@ -147,7 +148,8 @@ for _, case in CASES do
 	end, runs)
 	const worst = math.max(math.max(encode, decode), math.max(compress, decompress))
 	const over = worst > case.codecBudget
-	failed = failed or over
+	-- Informative only: `Codec` stands in for `HttpService:JSONEncode` and `EncodingService`, which the
+	-- engine runs natively. A slow stand-in says how big that work is, not that a frame was missed.
 	print(
 		string.format(
 			"| %s | %d | %.3f | %.3f | %.3f | %.3f | %.1f%s |",

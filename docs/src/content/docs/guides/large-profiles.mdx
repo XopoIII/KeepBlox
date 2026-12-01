@@ -55,13 +55,26 @@ not saved: Data: about 5200000 bytes, still over the 4194304 byte limit when com
   each profile is stored uncompressed the next time its data changes and is saved.
 - **Buffers are never compressed.** Data that holds a buffer anywhere is stored as it is, because the
   JSON text cannot carry buffers.
-- **A compressed save encodes the profile one more time.** The check that measures the data produces a
-  text for spotting changes, not JSON, so it cannot be reused; the save that crosses the threshold pays
-  a second encode of the whole profile. `bench/Run` measures it beside the compression: at 1 MB the
-  encode is the larger of the two by far, so compress the profiles that need the room, not every
-  profile.
+- **A compressed save reuses the text the check built.** The check turns the data into the JSON text
+  Roblox would store, so the save compresses that text instead of encoding the profile a second time;
+  the Zstandard call is the only work it adds. `bench/Run` measures it, and a profile holding a buffer
+  is never compressed, so the text is always valid JSON.
 - `above` must be a positive number of bytes, and the store needs the engine's compression (the real
   services have it).
+
+## The engine's write
+
+Roblox serializes the value on the server's thread when `UpdateAsync` is called. That cost belongs to
+the engine, not to KeepBlox: any library that stores a table pays it, whether it copied the table or
+not. `HttpService:JSONEncode` of the 1 MB reference profile takes about 9.5 ms in Studio (measured
+2026-12-01), and a slower server pays more; the write itself is where a large save's longest frame
+goes.
+
+KeepBlox's own part is the copy and the sliced check, which `bench/Run.luau` holds to a frame budget.
+A profile that must keep the engine's part small is stored compressed: the value the engine writes is
+the `{ __KeepBlox, z }` wrapper, a few tens of kilobytes for a 1 MB profile, and the engine serializes
+that instead. The compression path compresses the JSON text the check already built, so it turns the
+large value into a small one at the cost of one Zstandard call.
 
 ## Snapshots and the fallback interval
 

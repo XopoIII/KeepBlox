@@ -45,8 +45,10 @@ export type Session = {
 	--> True from the moment a release begins: the data is frozen then, so the final save holds every
 	--> change the game made.
 	releasing: boolean,
-	--> The canonical text of the data as last stored.
-	storedText: string,
+	--> The canonical text of the data as last stored, when it is small enough to snapshot.
+	storedText: string?,
+	--> The data as last stored, when it is too large to snapshot: compared without a text instead.
+	storedCopy: any?,
 	storedSize: number,
 	lastDataWrite: number,
 	--> When this server last wrote the session's key (`clock.now()`): the session's own writes, its claim

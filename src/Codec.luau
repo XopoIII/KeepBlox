@@ -48,7 +48,9 @@ function Codec.pack(codec: Services.Codec?, options: Options?, data: any, encode
 		end
 		return data, nil
 	end
-	const packed = { __KeepBlox = MARK, z = codec.compress(codec.encode(data)) }
+	-- The check built the JSON text already, and a profile holding a buffer is never compressed, so
+	-- the text is valid JSON: compress it rather than encoding the whole profile a second time.
+	const packed = { __KeepBlox = MARK, z = codec.compress(encoded.text or codec.encode(data)) }
 	const checked = Validate.check(packed, "Data")
 	if checked == nil then
 		return nil, `Data: about {size} bytes, still over the {Validate.LIMIT} byte limit when compressed`

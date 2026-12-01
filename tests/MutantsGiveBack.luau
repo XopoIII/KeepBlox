@@ -52,8 +52,8 @@ return {
 	},
 	{
 		file = "src/LetGo.luau",
-		from = "\tconst deadline = context.deadline or clock.now() + config.loadTimeout\n\tlocal delay = config.backoffMin\n\twhile true do\n",
-		to = "\tconst deadline = clock.now() + config.loadTimeout\n\tlocal delay = config.backoffMin\n\twhile true do\n",
+		from = "\tconst deadline = context.deadline or clock.now() + config.loadTimeout\n",
+		to = "\tconst deadline = clock.now() + config.loadTimeout\n",
 		breaks = "a give-back's tries count against the load's own deadline, not one of their own",
 	},
 	{

@@ -83,9 +83,12 @@ const function write(
 			storable, turned = Migrate.store(plan, Record.copy(snapshot))
 		end
 	end
-	-- A compressing store checks the size of what it stores (Codec), not of the data in memory.
-	local encoded, problem =
-		Validate.check(storable, "Data", if context.compress then math.huge else nil, Validate.slicer(clock))
+	-- A compressing store checks the size of what it stores (Codec), not of the data in memory. A
+	-- profile too large to snapshot is compared against its last stored copy, so its check builds no
+	-- text: the text of a 1 MB profile is a megabyte of garbage on every save.
+	const wantText = context.compress ~= nil or session.storedSize <= Snapshots.WALK_LIMIT
+	local encoded: Validate.Encoded?, problem: string? =
+		Validate.check(storable, "Data", if context.compress then math.huge else nil, Validate.slicer(clock), wantText)
 	local repairing = false
 	if turned then
 		encoded, problem = nil, turned
@@ -94,7 +97,13 @@ const function write(
 		const repaired = Record.copy(storable)
 		const fixes = Repair.run(repaired, "Data")
 		const again = if #fixes > 0
-			then Validate.check(repaired, "Data", if context.compress then math.huge else nil, Validate.slicer(clock))
+			then Validate.check(
+				repaired,
+				"Data",
+				if context.compress then math.huge else nil,
+				Validate.slicer(clock),
+				wantText
+			)
 			else nil
 		if again then
 			const note = `stored with a repair: {fixes[1]}{if #fixes > 1 then ` (and {#fixes - 1} more)` else ""}`
@@ -108,7 +117,18 @@ const function write(
 			storable, encoded, problem, repairing = repaired, again, nil, true
 		end
 	end
-	if encoded and schema and plan.write == plan.version and encoded.text ~= session.storedText then
+	-- Whether this write stores something new: texts compare texts, large profiles compare copies.
+	local changed = false
+	if encoded then
+		const text = encoded.text
+		if text ~= nil then
+			changed = text ~= session.storedText
+		else
+			changed = session.storedCopy == nil
+				or not Record.equal(storable, session.storedCopy, Validate.slicer(clock))
+		end
+	end
+	if encoded and schema and plan.write == plan.version and changed then
 		-- Only changed data is checked against the schema; unchanged data passed already.
 		const broken = Schema.check(schema, snapshot)
 		if broken then
@@ -126,9 +146,10 @@ const function write(
 		const good = session.good
 		if good and good.text ~= session.storedText then
 			snapshot, consumed, receipts, data = good.play, good.consumed, good.receipts, good.data
-			encoded = { text = good.text, size = good.size, hasBuffer = good.hasBuffer }
+			encoded = { text = good.text, size = good.size, hasBuffer = good.hasBuffer } :: Validate.Encoded
+			changed = encoded.text == nil or encoded.text ~= session.storedText
 		end
-	elseif encoded.text ~= session.storedText or next(consumed) ~= nil or newReceipt then
+	elseif changed or next(consumed) ~= nil or newReceipt then
 		if not repairing then
 			session.lastProblem = nil
 		end
@@ -157,9 +178,7 @@ const function write(
 		snap = session.snapSeq,
 		stamp = Once.stamp(),
 		-- A settled trade's journal goes only with data that matches memory (see Trade).
-		journal = if session.clearJournal and (data ~= nil or (encoded and encoded.text == session.storedText))
-			then false
-			else nil,
+		journal = if session.clearJournal and (data ~= nil or (encoded ~= nil and not changed)) then false else nil,
 	}
 	local outcome: Lock.Save? = nil
 	const ok, err = Call.update(

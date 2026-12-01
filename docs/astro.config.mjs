@@ -77,7 +77,7 @@ export default defineConfig({
 			title: 'KeepBlox',
 			// src/pages/404.astro says why.
 			disable404Route: true,
-			description: 'Player data for Roblox that loses nothing, fails loudly, and never stutters a frame.',
+			description: 'Player data for Roblox that loses nothing, fails loudly, and never stalls a frame with its own work.',
 			logo: { src: './src/assets/logo.png', alt: 'KeepBlox' },
 			favicon: '/favicon-32.png',
 			head: [

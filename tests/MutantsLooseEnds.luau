@@ -88,7 +88,7 @@ return {
 	},
 	{
 		file = "src/Versions.luau",
-		from = "\t\t\tours.owed = nil\n",
+		from = "\t\tours.owed = nil\n",
 		to = "",
 		breaks = "a restore drops the note with the data it was played on",
 	},
