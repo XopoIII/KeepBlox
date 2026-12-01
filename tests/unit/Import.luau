@@ -29,13 +29,13 @@ const function seed(world: World.World, server: World.Server, store: string, key
 	end, world.scheduler.now + 2)
 end
 
-const function docs(data: any, locked: boolean, at: number): any
+const function docs(data: any, locked: boolean, at: number, version: number?): any
 	return {
 		documentServiceSchemaVersion = 0,
 		sessionLockId = "old",
 		lockTimestamp = at,
 		isLocked = locked,
-		dataSchemaVersion = 1,
+		dataSchemaVersion = version or 1,
 		lastCompatibleVersion = 1,
 		data = data,
 	}
@@ -232,6 +232,62 @@ Spec.test("Import: imported data runs every migration, from version 0", function
 	Sim.run(world.scheduler, "A", function()
 		Spec.equal((store:load("u_1") :: any).profile.Data.coins, 30)
 	end, 60)
+end)
+
+Spec.test("Import: fromVersion starts the migrations where the old data is", function()
+	const world, server, store = setup({
+		import = KeepBlox.importers.DocumentService({
+			store = "PlayerData",
+			fromVersion = function(old: any): number?
+				return old.dataSchemaVersion
+			end,
+		}),
+		migrations = {
+			[1] = function(data: any)
+				data.coins *= 10
+			end,
+			[2] = function(data: any)
+				data.level += 1
+			end,
+		},
+	})
+	seed(world, server, "PlayerData", "u_1", docs({ coins = 3, level = 5 }, false, 0, 2))
+	seed(world, server, "PlayerData", "u_2", docs({ coins = 3, level = 5 }, false, 0, 1))
+	Sim.run(world.scheduler, "A", function()
+		const current = store:load("u_1")
+		assert(current.ok, "current loaded")
+		Spec.equal(current.profile.Data, { coins = 3, level = 5 }, "at the store's version: no migration")
+		current.profile:release()
+		const older = store:load("u_2")
+		assert(older.ok, "older loaded")
+		Spec.equal(older.profile.Data, { coins = 3, level = 6 }, "one version back: only the later migration")
+		older.profile:release()
+	end, 120)
+	Spec.equal(stored(world, "Profiles", "u_1").MetaData.KeepBlox.schemaVersion, 2)
+	Spec.equal(stored(world, "Profiles", "u_2").MetaData.KeepBlox.schemaVersion, 2)
+end)
+
+Spec.test("Import: fromVersion applies to a value converted in place at the same key", function()
+	const world, server, store = setup({
+		import = KeepBlox.importers.DocumentService({
+			fromVersion = function(old: any): number?
+				return old.dataSchemaVersion
+			end,
+		}),
+		migrations = {
+			[1] = function(data: any)
+				data.coins *= 10
+			end,
+		},
+	})
+	seed(world, server, "Profiles", "u_1", docs({ coins = 3 }, false, 0, 1))
+	Sim.run(world.scheduler, "A", function()
+		const result = store:load("u_1")
+		assert(result.ok, "loaded")
+		Spec.equal(result.profile.Data.coins, 3, "the old data is already at version 1")
+		result.profile:release()
+	end, 60)
+	Spec.equal(stored(world, "Profiles", "u_1").MetaData.KeepBlox.schemaVersion, 1)
 end)
 
 return nil

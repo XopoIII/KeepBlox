@@ -36,7 +36,9 @@ It never guesses:
   `"legacyLocked"` and nothing is written.
 - **A value the importer does not recognise** is left alone, and the load fails with `"foreign"`.
 
-Imported data is from before every migration: all of the store's migrations run on it from version 0
+Imported data is from before every migration: all of the store's migrations run on it from version 0.
+A library that records a schema version (DocumentService's `dataSchemaVersion`, Lapis's
+`migrationVersion`) can say where its data already is with `fromVersion`; migrations then start there
 ([Schema and migrations](/KeepBlox/guides/schema-and-migrations/)).
 
 ## Options every importer takes
@@ -48,6 +50,7 @@ Imported data is from before every migration: all of the store's migrations run 
 | `key` | `function(key) -> string`: the old key for a KeepBlox key. The same key by default. |
 | `convert` | `function(data) -> table`: shapes the old data into this store's. The old data as it is by default. The result must be a table. |
 | `lockSeconds` | Seconds after which the old library itself treats its lock as dead. Its own default otherwise. |
+| `fromVersion` | `function(old) -> number?`: the schema version the old data is already at. Migrations start there instead of 0. Need it only when the old data and this store share migration numbers. |
 
 ```lua
 import = KeepBlox.importers.Lapis({
@@ -77,7 +80,20 @@ import = KeepBlox.importers.DocumentService({ store = "PlayerData" })
 ```
 
 Reads `{data, sessionLockId, lockTimestamp, isLocked, dataSchemaVersion, ...}` and takes `data`. A lock
-older than 600 seconds (DocumentService's `LOCK_EXPIRE`) is dead.
+older than 600 seconds (DocumentService's `LOCK_EXPIRE`) is dead. For the calls, the lock and the schema
+version together, see [Migrating from DocumentService](/KeepBlox/guides/migrating-from-document-service/).
+
+If the game's DocumentService data is at schema version 3 and the KeepBlox migrations are numbered the
+same way, say so, and only migrations 4 and up run:
+
+```lua
+import = KeepBlox.importers.DocumentService({
+	store = "PlayerData",
+	fromVersion = function(old)
+		return old.dataSchemaVersion
+	end,
+})
+```
 
 ### Lapis
 
@@ -86,7 +102,8 @@ import = KeepBlox.importers.Lapis({ store = "PlayerData" })
 ```
 
 Reads `{migrationVersion, lastCompatibleVersion, lockId, data}` and takes `data`, with the key's user
-ids. A lock is dead 30 minutes after the key was last updated.
+ids. A lock is dead 30 minutes after the key was last updated. A `fromVersion` that returns
+`old.migrationVersion` starts the migrations where Lapis left off.
 
 ### DataKeep
 

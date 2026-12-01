@@ -83,7 +83,11 @@ const function decide(
 		if found and found.kind == "data" then
 			const record = Record.fresh(found.data, now, nil)
 			record.UserIds = table.clone(found.userIds or {})
-			Record.ours(record.MetaData).importedFrom = (mode :: Mode).imported
+			const ours = Record.ours(record.MetaData)
+			ours.importedFrom = (mode :: Mode).imported
+			if found.fromVersion ~= nil then
+				ours.schemaVersion = found.fromVersion
+			end
 			return record, take(record, identity, now, mode)
 		elseif found and found.kind == "locked" then
 			return nil, { kind = "legacyLocked" }
@@ -93,7 +97,11 @@ const function decide(
 	const record = if kind == "profile" then value else Record.fresh(template, now, value and value.GlobalUpdates)
 	if kind ~= "profile" and mode then
 		if mode.fromImport then
-			Record.ours(record.MetaData).importedFrom = mode.imported
+			const ours = Record.ours(record.MetaData)
+			ours.importedFrom = mode.imported
+			if mode.fromVersion ~= nil then
+				ours.schemaVersion = mode.fromVersion
+			end
 			record.UserIds = table.clone(mode.userIds or {})
 		elseif mode.version then
 			Record.ours(record.MetaData).schemaVersion = mode.version

@@ -21,6 +21,10 @@ export type Options = {
 	convert: ((data: any) -> any)?,
 	--> Seconds after which the old library itself treats its lock as dead; its own default otherwise.
 	lockSeconds: number?,
+	--> The schema version the old data is already at, for a library that records one (DocumentService's
+	--> `dataSchemaVersion`, Lapis's `migrationVersion`). Migrations then start there instead of 0. It
+	--> must return a whole number. Absent: the data is treated as from before every migration.
+	fromVersion: ((value: any) -> number?)?,
 }
 
 const Importers = {}
@@ -35,6 +39,7 @@ const function build(
 	assert(type(options) == "table", `KeepBlox: importers.{name} needs options`)
 	const lockSeconds = options.lockSeconds or defaultLock
 	const convert = options.convert
+	const fromVersion = options.fromVersion
 	const keyOf = options.key or function(key: string): string
 		return key
 	end
@@ -55,7 +60,11 @@ const function build(
 			if type(data) ~= "table" then
 				return { kind = "unknown" }
 			end
-			return { kind = "data", data = data, userIds = found.userIds }
+			const version = if fromVersion then fromVersion(value) else found.fromVersion
+			if version ~= nil and (type(version) ~= "number" or version < 0 or version % 1 ~= 0) then
+				error(`KeepBlox: importers.{name}: fromVersion must return a whole number`, 2)
+			end
+			return { kind = "data", data = data, userIds = found.userIds, fromVersion = version }
 		end,
 	}
 end
@@ -126,7 +135,7 @@ function Importers.DataKeep(options: Options): Import.Importer
 		if meta.ActiveSession ~= nil and type(meta.LastUpdate) == "number" and now - meta.LastUpdate < lockSeconds then
 			return { kind = "locked" }
 		end
-		return { kind = "data", data = value.Data, userIds = value.UserIds }
+		return { kind = "data", data = value.Data, userIds = value.UserIds :: { number }? }
 	end, 600)
 end
 

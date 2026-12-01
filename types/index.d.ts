@@ -155,6 +155,8 @@ declare namespace KeepBlox {
 		key?: (key: string) => string;
 		convert?: (data: unknown) => object;
 		lockSeconds?: number;
+		/** The schema version the old data is already at; migrations start there instead of 0. */
+		fromVersion?: (value: any) => number | undefined;
 	}
 
 	/** A step up, or a step up and back down (for a release that can be rolled back). */

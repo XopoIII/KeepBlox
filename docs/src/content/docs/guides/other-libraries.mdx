@@ -22,8 +22,11 @@ Suphi [t/2425597](https://devforum.roblox.com/t/2425597) (`pN #m` is page N, pos
 | Kicked after a manual save | PStore p8 #153 | a save never ends or re-claims the session | `Complaints: a manual save does not end the session` |
 | Lock kept after a failed load or close; player locked out | Lapis#30, Lapis#46 | a failed or cancelled load gives the key back; a failed migration too | `Complaints: a load in flight when shutdown begins gives the key back`, `Store: a cancelled load gives the key back` |
 | Every load became a force-load | DataKeep#6 | the claim transform decides from the record alone | `tests/unit/Lock.luau` |
-| An autosave in flight re-locks the key after close | DocS#119, DocS#125 | one write lane per profile; a released session never writes again | `Complaints: an autosave in flight never re-locks a released key` |
-| Quick rejoin into the same server: "Document not open" / stale closed document | DocS#126, DataKeep#21 | the load waits for this server's own release, then claims afresh; while the earlier load is in flight, it is handed that load's session | `Complaints: a quick rejoin into the same server waits for the release`, `Quick rejoin: ..., the player leaves at every point and joins again at once` |
+| An autosave in flight re-locks the key after close (rare: the save must land in that window) | DocS#119, DocS#125 | one write lane per profile; a released session never writes again | `Complaints: an autosave in flight never re-locks a released key` |
+| Quick rejoin into the same server: "Document not open" / stale closed document (common: a close is not queued behind an open) | DocS#126, DataKeep#21 | the load waits for this server's own release, then claims afresh; while the earlier load is in flight, it is handed that load's session | `Complaints: a quick rejoin into the same server waits for the release`, `Quick rejoin: ..., the player leaves at every point and joins again at once` |
+
+The two quick-rejoin rows are one moment: [Quick rejoins, opening and closing](/KeepBlox/guides/quick-rejoins/)
+explains the difference and what KeepBlox does at each step.
 
 ## Silent loss or overwrite
 

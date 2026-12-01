@@ -1,0 +1,127 @@
+---
+title: Migrating from DocumentService
+description: "Move a DocumentService game to KeepBlox: read its records with an importer, replace the load and close calls, and delete the queue your game keeps around them."
+---
+
+DocumentService stores a player's data as `{data, sessionLockId, lockTimestamp, isLocked,
+dataSchemaVersion, ...}`. KeepBlox reads that value as it is, takes `data`, and never writes it back. The
+old keys stay where they are, so a rollback stays possible while both libraries use separate stores.
+
+## Change the calls
+
+### Open a profile when the player joins
+
+```lua
+-- DocumentService
+const document = documents:GetDocument(key)
+const opened = document:Open()
+if not opened.success then
+	kickPlayer(player)
+	return
+end
+const data = opened.data
+
+-- KeepBlox
+const result = store:load(key, {
+	cancel = function(): boolean
+		return player.Parent ~= Players
+	end,
+})
+if not result.ok then
+	kickPlayer(player, result.reason)
+	return
+end
+const profile = result.profile
+```
+
+### Change the data in place, then save or release
+
+```lua
+-- DocumentService: write a copy, then close
+document:SetCache(editedCopy)
+document:Close()
+
+-- KeepBlox: change the live table, then release
+profile.Data.coins += 1
+profile:release()
+```
+
+`release()` does the final save and lets the key go. It yields until both are done, so the player is
+gone only after the data is stored.
+
+## Delete the close queue
+
+If the game keeps its own queue so an `Open` finishes before a `Close`, delete it. That queue exists
+because DocumentService does not order the two calls, and a quick rejoin can make the close land on the
+new document. KeepBlox orders them itself: a load waits for this server's release, a rejoin during a
+load inherits that load's session, and a released session never writes again
+([Quick rejoins](/KeepBlox/guides/quick-rejoins/)).
+
+A second load for a player who is still here answers `"open"`; it is not a rejoin and it does not touch
+the live session.
+
+## Import player data
+
+Point the store at the old DocumentService data store:
+
+```lua
+const store = KeepBlox.store("Profiles", {
+	template = TEMPLATE,
+	import = KeepBlox.importers.DocumentService({ store = "PlayerData" }),
+})
+```
+
+On a player's first KeepBlox load the old value is read, `data` is taken, and the new profile records
+`importedFrom = "DocumentService"`. The old value is only read, never written, so switching back to
+DocumentService reads the data it left.
+
+A key the old library still holds is waited on. If its lock never goes, the load fails with
+`"legacyLocked"` and nothing is written. DocumentService's own `LOCK_EXPIRE` is 600 seconds; pass
+`lockSeconds` to match it if the game changed it.
+
+## Schema versions
+
+DocumentService records the version of `data` in `dataSchemaVersion`. KeepBlox treats imported data as
+version 0 by default, so every migration runs on it. If the game's migration numbers are the same in
+both libraries, say where the old data already is:
+
+```lua
+import = KeepBlox.importers.DocumentService({
+	store = "PlayerData",
+	fromVersion = function(old: any): number?
+		return old.dataSchemaVersion
+	end,
+}),
+```
+
+The function must return a whole number. Migrations then start at that version, and a migration that
+is already applied is not run twice. If the numbers differ, map them explicitly or omit `fromVersion`
+and start KeepBlox at 0 ([Schema and migrations](/KeepBlox/guides/schema-and-migrations/)).
+
+## Same key or a separate store
+
+- **A separate store** (`store = "PlayerData"`): the old keys are untouched, and both libraries can be
+  read side by side. This is the path for a rollout with mixed servers.
+- **The same key** (omit `store`): the old value is converted inside the claim, so no server of the old
+  library can write between the read and the conversion. KeepBlox then stores its own record at that
+  key, and the old value is gone. Use this only once every old server is stopped.
+
+## Types
+
+Name the data once, on the store; every profile of it carries the shape:
+
+```lua
+type PlayerData = { coins: number, items: { string } }
+const store: KeepBlox.Store<PlayerData> = KeepBlox.store("Profiles", { template = { coins = 0, items = {} } })
+```
+
+The template's type works too, without a second declaration:
+
+```lua
+const TEMPLATE = { coins = 0, items = {} }
+const store: KeepBlox.Store<typeof(TEMPLATE)> = KeepBlox.store("Profiles", { template = TEMPLATE })
+```
+
+KeepBlox checks the public API under both type solvers: a misspelt setting and a field read as the
+wrong type fail under the new one, and the consumer files prove the types are real rather than `any`
+(`tests/consumer/`).

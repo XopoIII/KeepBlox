@@ -114,6 +114,7 @@ const function open(
 		if prepared.data ~= nil then
 			template = prepared.data
 			mode.fromImport = true
+			mode.fromVersion = prepared.fromVersion
 			mode.userIds = prepared.userIds
 		end
 	end

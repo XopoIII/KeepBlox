@@ -217,6 +217,16 @@ if typedResult.ok then
 	const plain: KeepBlox.Profile = typedProfile
 	print(coins, first, stored, plain)
 end
+-- The template's own type names the store, so the shape is written once.
+const TYPED_TEMPLATE = { coins = 0, items = { "a" } }
+const fromTemplate: KeepBlox.Store<typeof(TYPED_TEMPLATE)> =
+	KeepBlox.store("FromTemplate", { template = TYPED_TEMPLATE })
+const fromTemplateResult = fromTemplate:load("u_1")
+if fromTemplateResult.ok then
+	const templateCoins: number = fromTemplateResult.profile.Data.coins
+	const templateItem: string = fromTemplateResult.profile.Data.items[1]
+	print(templateCoins, templateItem)
+end
 -- The result not annotated, the documented early return, and the open profiles: all typed by the store.
 const function typedCoins(key: string): number?
 	const loaded = typed:load(key)
