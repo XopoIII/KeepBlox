@@ -15,7 +15,9 @@ const sidebar = [
 		items: [
 			'guides/guarantees',
 			'guides/how-it-works',
+			'guides/quick-rejoins',
 			'guides/migrating-from-profilestore',
+			'guides/migrating-from-document-service',
 			'guides/importing-from-other-libraries',
 			'guides/schema-and-migrations',
 			'guides/purchases',

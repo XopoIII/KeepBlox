@@ -18,6 +18,9 @@
 ---   over data that exists);
 --- - a value the importer does not recognise is left alone ("foreign").
 ---
+--- Imported data is from before every migration, unless the importer is given the version it is
+--- already at (`fromVersion` in its options): then migrations start there.
+---
 --- Libraries that keep no lock in the value (DataStore2, Suphi's module) cannot say whether an old server
 --- still plays the key: switch every server over first (shut the old ones down), then import.
 const Call = require("./Call")
@@ -27,7 +30,7 @@ const Session = require("./Session")
 
 --> What an importer found for a key.
 export type Found =
-	{ kind: "data", data: any, userIds: { number }? }
+	{ kind: "data", data: any, userIds: { number }?, fromVersion: number? }
 	--> The old library still holds the key: wait.
 	| { kind: "locked" }
 	--> Nothing: a new player.
@@ -48,7 +51,7 @@ export type Importer = {
 
 --> What the claim should start a missing key from.
 export type Prepared =
-	{ ok: true, data: any?, userIds: { number }? }
+	{ ok: true, data: any?, userIds: { number }?, fromVersion: number? }
 	| { ok: false, reason: "legacyLocked" | "cancelled" | "closing" | "timeout" | "foreign" }
 
 const Import = {}
@@ -114,7 +117,12 @@ function Import.prepare(context: Session.Context, key: string, importer: Importe
 			found = if old == nil then { kind = "none" } :: Found else importer.read(old, info, clock.time())
 		end
 		if found.kind == "data" then
-			return { ok = true, data = if importer.fetch then found.data else nil, userIds = found.userIds }
+			return {
+				ok = true,
+				data = if importer.fetch then found.data else nil,
+				userIds = found.userIds,
+				fromVersion = found.fromVersion,
+			}
 		elseif found.kind == "none" then
 			return { ok = true }
 		elseif found.kind == "unknown" then

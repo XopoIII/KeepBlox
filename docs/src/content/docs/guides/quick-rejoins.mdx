@@ -1,0 +1,74 @@
+---
+title: Quick rejoins, opening and closing
+description: What happens when a player leaves and joins the same server again while a load or a release is still in flight, and why the old session can never close the new one.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+A player who leaves and joins the same server again - a quick rejoin, a teleport that failed - is the
+case most likely to lose a session or be told "document not open". Two different failures hide behind
+that one moment.
+
+## Two failures, not one
+
+| What happens | How often | Where it comes from |
+|---|---|---|
+| An autosave in flight re-locks the key after the close | Rare: the save has to land in the window between the close and the next open | DocumentService#119, DocumentService#125 |
+| The close is not queued behind the open, so it lands on the new session | Common: any quick rejoin can hit it | DocumentService#126, DataKeep#21 |
+
+The first is a race in time. The second is an ordering bug: the close of the old document runs after
+the new one opened, so it closes data the game is already using. Putting a queue in game code does not
+fix it by itself. A queued close that does not know which session it belongs to re-closes the new
+document the moment the player returns - the exact failure a hand-written queue produces.
+
+## What KeepBlox does
+
+A load marks its key as opening before it touches the data store. A player who leaves while that load
+is in flight does not leave a half-open key behind.
+
+1. The load goes on until it can hand over, even after its caller is gone, so the key is not left
+   opening with nobody to finish it.
+2. The rejoin waits as the earlier load's heir and takes the session it opens. One claim in all.
+3. If the earlier load opens nothing, the key stays opening until it is over; the rejoin then claims it
+   afresh.
+4. A `release` in flight is waited for, and the next load claims afresh after it. A released session
+   never writes again, so an autosave cannot re-lock the key.
+5. When a player rejoins while the release is still being stored, the load waits for that release, then
+   claims the key. It does not see the closing session as open, and it does not start a second one.
+
+## Why an opening flag is not enough
+
+A close queued behind an open has to carry the session it belongs to. Without that identity, a close
+from the previous session is indistinguishable from a close of the new one.
+
+KeepBlox gives every session a load count, a lease and an owner, and every write is fenced by them. A
+write from a session that let go changes nothing, and a write that lands late is told it was lost
+instead of overwriting newer data. The key's state - opening, open, releasing - is the library's, not
+something a game should reproduce ([How it works](/KeepBlox/guides/how-it-works/)).
+
+## What your game does
+
+Nothing.
+
+- Pass `cancel` to `load` so a player who left stops waiting for data they will never use.
+- Call `release()` when the player leaves. It yields until the final save and the lock are done.
+- Do not queue closes, opens or saves in game code. A queue there is what turns the ordering bug into
+  the instant re-close.
+
+<Aside>
+A second `load` of a key this server already has open, for a player who is still here, answers
+`"open"` at once. That is not a rejoin: the first session is alive and keeps its data.
+</Aside>
+
+## The specs
+
+- `Complaints: a quick rejoin into the same server waits for the release (DataKeep#21, DocumentService#126)`
+- `Complaints: an autosave in flight never re-locks a released key (DocumentService#119)`
+- `Quick rejoin: <case>, the player leaves at every point and joins again at once`
+- `Overload: a load's waits share one deadline: this server's release, then another owner`
+
+Every one of them is in the repository, and [Guarantees](/KeepBlox/guides/guarantees/) says what each
+proves.
+
+Moving a game off DocumentService? [Migrating from DocumentService](/KeepBlox/guides/migrating-from-document-service/)
+has the calls and the importer, and says which queue to delete.

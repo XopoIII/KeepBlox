@@ -28,17 +28,28 @@ export type Mode = {
 	expect: Expected?,
 	--> An importer's reader (see Import): a value that is not a profile is converted, not quarantined,
 	--> when the reader recognises it. A value the old library still holds is left alone.
-	adopt: ((value: any, info: any, now: number) -> { kind: string, data: any?, userIds: { number }? })?,
+	adopt: ((
+		value: any,
+		info: any,
+		now: number
+	) -> {
+		kind: string,
+		data: any?,
+		userIds: { number }?,
+		fromVersion: number?,
+	})?,
 	--> The importer's name, recorded in a profile made from imported data.
 	imported: string?,
 	--> The template is data imported from elsewhere (not a new player's defaults).
 	fromImport: boolean?,
+	--> The schema version imported data is already at; nil means 0, from before every migration.
+	fromVersion: number?,
 	--> UserIds for a profile made from data imported from elsewhere.
 	userIds: { number }?,
 	--> This server beats in MemoryStore: the record says so, for newcomers (see Lease).
 	memory: boolean?,
 	--> The schema version a new profile's data is at: the template is written for the current schema,
-	--> so no migration may run on it. Imported data gets none (it is from before every migration).
+	--> so no migration may run on it. Imported data gets `fromVersion` instead, or none.
 	version: number?,
 	--> A steal on the word of the owner's MemoryStore beat: it lands only while the record still says
 	--> the owner beats. An owner whose beats stop landing says otherwise first (see Upkeep.beat).
