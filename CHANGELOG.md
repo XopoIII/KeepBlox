@@ -3,6 +3,38 @@
 Every release is listed here, newest first. The format follows Keep a Changelog, and versions follow
 semantic versioning.
 
+## 0.10.3 - 2026-12-01
+
+A release about moving from DocumentService. The lock, the record and its on-disk format are those of
+0.10.2, so a rollout is safe in both directions.
+
+### Added
+
+- **An importer can start migrations where the old data already is.** `fromVersion` reads the version
+  the old library recorded (DocumentService's `dataSchemaVersion`, Lapis's `migrationVersion`), and the
+  claim stores it with the imported data, so migrations that are already applied do not run twice. It
+  is opt-in: without it the data is still treated as version 0.
+- **A guide for moving a DocumentService game.** `guides/migrating-from-document-service` covers the
+  `Open`/`Close` calls, the lock and `legacyLocked`, `fromVersion`, same key versus a separate store,
+  and the game-level close queue to delete.
+- **A page on quick rejoins.** `guides/quick-rejoins` separates the rare autosave re-lock
+  (DocumentService#119, #125) from the common close-after-open race (#126), and explains why an
+  `opening` flag without a session identity reproduces the second one.
+
+### Changed
+
+- **The other-libraries table says which DocumentService quick-rejoin failure is rare and which is
+  common**, and points the two to the quick-rejoins page.
+
+### Evidence
+
+- 525 specs pass, the type check is clean under both solvers, and the strict, file-size, English,
+  format, lint, version and package gates pass; the pesde and Wally packages carry all 64 files of
+  `src/`.
+- The docs build with 29 pages, and every internal link resolves.
+- The two new importer specs prove `fromVersion` on the fetch path and on a same-key conversion, and
+  the old "every migration from 0" spec still passes.
+
 ## 0.10.2 - 2026-12-01
 
 A release about what a large save costs. The lock, the record and its on-disk format are those of
