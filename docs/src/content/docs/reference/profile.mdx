@@ -31,7 +31,8 @@ In Luau, `Data` and `LastSavedData` are `any` on a `KeepBlox.Profile`, and the g
 `KeepBlox.Profile<PlayerData>`: see [Typed data](/KeepBlox/reference/store/#typed-data).
 
 `Data` is the same table for the whole session. When KeepBlox has to put data back (a failed trade or
-edit), it changes that table in place, so references the game holds into it stay valid.
+edit), it changes that table and the tables inside it in place, so references the game holds (for
+example `local inv = profile.Data.inv`) stay valid, and a write through one is saved.
 
 ## Signals
 
@@ -91,7 +92,9 @@ profile:save(): boolean
 ```
 
 Saves now and yields until it is stored: `true`, or `false` when it could not be (the call failed, the
-data cannot be stored, or the session has ended). It also renews the lease. Calls made while a save
+data cannot be stored, or the session has ended). When the data cannot be stored the store keeps the
+last good play, or the last snapshot that could be stored instead, and `false` says the store does not
+hold the data as of this call. It also renews the lease. Calls made while a save
 waits for its turn join that save, so calling `save` in a loop makes one write, not a queue of them.
 A save never ends the session.
 

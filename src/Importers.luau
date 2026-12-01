@@ -51,8 +51,10 @@ const function build(
 				return services.dataStores:GetDataStore(store, options.scope):GetAsync(keyOf(key), false)
 			end
 			else nil,
-		read = function(value: any, info: Services.KeyInfo?, now: number): Import.Found
-			const found = read(value, info, now, lockSeconds)
+		read = function(value: any, info: Services.KeyInfo?, now: number, force: boolean?): Import.Found
+			-- A forced read (`steal`) takes the value however fresh the old library's lock is: 0 seconds
+			-- means no lock is younger than it.
+			const found = read(value, info, now, if force then 0 else lockSeconds)
 			if found.kind ~= "data" then
 				return found
 			end
@@ -124,19 +126,39 @@ function Importers.Lapis(options: Options): Import.Importer
 	)
 end
 
---> DataKeep: `{Data, Metadata = {ActiveSession, LastUpdate, LoadCount}, GlobalUpdates, UserIds}`; a
---> session with no update for 600 s (its assumeDeadLock) is dead.
+--> DataKeep: v6 keeps `{Data, GlobalUpdates}` with `Metadata` and `UserIds` in the key's metadata; before
+--> v6 they are in the value, under `MetaData` and `UserIds`. A session with no update for 600 s (its
+--> assumeDeadLock) is dead.
 function Importers.DataKeep(options: Options): Import.Importer
-	return build("DataKeep", options, function(value: any, _: any, now: number, lockSeconds: number): Import.Found
-		const meta = if type(value) == "table" then value.Metadata else nil
-		if type(value) ~= "table" or type(value.Data) ~= "table" or type(meta) ~= "table" then
-			return { kind = "unknown" }
-		end
-		if meta.ActiveSession ~= nil and type(meta.LastUpdate) == "number" and now - meta.LastUpdate < lockSeconds then
-			return { kind = "locked" }
-		end
-		return { kind = "data", data = value.Data, userIds = value.UserIds :: { number }? }
-	end, 600)
+	return build(
+		"DataKeep",
+		options,
+		function(value: any, info: Services.KeyInfo?, now: number, lockSeconds: number): Import.Found
+			if type(value) ~= "table" or type(value.Data) ~= "table" then
+				return { kind = "unknown" }
+			end
+			const fromKey = if info then info:GetMetadata() else nil
+			const meta = if type(fromKey) == "table" and next(fromKey) ~= nil then fromKey else value.MetaData
+			const keyUserIds = if info then info:GetUserIds() else nil
+			const userIds = if keyUserIds and #keyUserIds > 0 then keyUserIds else value.UserIds
+			-- A keep written by v6 after a pre-v6 one can have both: key metadata without a lock, and
+			-- the old value still holding one until DataKeep's own migration runs.
+			local lock = meta
+			if type(lock) ~= "table" or lock.ActiveSession == nil then
+				const legacy = value.MetaData
+				if type(legacy) == "table" and legacy.ActiveSession ~= nil then
+					lock = legacy
+				end
+			end
+			if type(lock) == "table" and lock.ActiveSession ~= nil and type(lock.LastUpdate) == "number" then
+				if now - lock.LastUpdate < lockSeconds then
+					return { kind = "locked" }
+				end
+			end
+			return { kind = "data", data = value.Data, userIds = if type(userIds) == "table" then userIds else nil }
+		end,
+		600
+	)
 end
 
 --> DataStore2, by its saving method: "OrderedBackups" (its default: the newest of numbered saves in

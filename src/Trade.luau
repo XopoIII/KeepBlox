@@ -31,6 +31,7 @@ const Schema = require("./Schema")
 const Services = require("./Services")
 const Session = require("./Session")
 const Snapshots = require("./Snapshots")
+const Undo = require("./Undo")
 const Validate = require("./Validate")
 
 export type Failure = "notHere" | "error" | "refused" | "lost" | "failed"
@@ -38,16 +39,6 @@ export type Failure = "notHere" | "error" | "refused" | "lost" | "failed"
 export type Result = { ok: true } | { ok: false, reason: Failure, message: string? }
 
 const Trade = {}
-
--- Puts `data` back to `before`, in place.
-const function restore(data: { [any]: any }, before: { [any]: any })
-	for key in data do
-		data[key] = nil
-	end
-	for key, value in Record.copy(before) do
-		data[key] = value
-	end
-end
 
 const function tradesStore(context: Session.Context, storeName: string): Services.DataStore
 	return context.services.dataStores:GetDataStore(`{storeName}__trades`)
@@ -108,6 +99,8 @@ const function write(context: Session.Context, session: Session.Session, data: a
 		const encoded = Validate.check(data, "Data")
 		if encoded then
 			Snapshots.stored(context, session, encoded, data)
+			-- The trade holds the lane, so no beat ran over it; a snapshot from before is older.
+			session.good = nil
 		end
 	end
 	return ok and not lost
@@ -151,11 +144,11 @@ const function inLanes(
 	end
 	const context = a.context
 	const dataA, dataB = a.profile.Data, b.profile.Data
-	const beforeA, beforeB = Record.copy(dataA), Record.copy(dataB)
+	const beforeA, beforeB = Undo.take(dataA), Undo.take(dataB)
 	const ok, problem = pcall(change, dataA, dataB)
 	const function undo()
-		restore(dataA, beforeA)
-		restore(dataB, beforeB)
+		Undo.restore(dataA, beforeA)
+		Undo.restore(dataB, beforeB)
 	end
 	if not ok then
 		undo()
@@ -174,8 +167,8 @@ const function inLanes(
 	end
 	const storedA, refusedA = stored(context, afterA)
 	const storedB, refusedB = stored(context, afterB)
-	const keptA, refusedKeptA = stored(context, beforeA)
-	const keptB, refusedKeptB = stored(context, beforeB)
+	const keptA, refusedKeptA = stored(context, beforeA.value)
+	const keptB, refusedKeptB = stored(context, beforeB.value)
 	const turned = refusedA or refusedB or refusedKeptA or refusedKeptB
 	if turned then
 		undo()

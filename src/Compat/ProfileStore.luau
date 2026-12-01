@@ -26,6 +26,15 @@ const MockServices = require("../MockServices")
 const Record = require("../Record")
 const Services = require("../Services")
 const Store = require("../Store")
+const Types = require("./Types")
+
+--> The API as a game sees it (see Compat/Types).
+export type Store<T = any> = Types.Store<T>
+export type Profile<T = any> = Types.Profile<T>
+export type StartOptions = Types.StartOptions
+export type VersionQuery<T = any> = Types.VersionQuery<T>
+export type Signal = Types.Signal
+export type Connection = Types.Connection
 
 -- ProfileStore's constants, and the KeepBlox setting each one maps to (false: accepted, no effect).
 const CONSTANTS: { [string]: string | false } = {
@@ -48,7 +57,7 @@ const CRITICAL_WINDOW = 120
 const Compat = {}
 
 --> A fresh ProfileStore module over `services` (the real engine's by default, built on first use).
-function Compat.withServices(given: Services.Services?): any
+function Compat.withServices(given: Services.Services?): Types.Module
 	local services: Services.Services? = given
 	const overrides: { [string]: number } = {}
 	const errors: { number } = {}
@@ -233,7 +242,7 @@ function Compat.withServices(given: Services.Services?): any
 		return store
 	end
 
-	return module
+	return module :: Types.Module
 end
 
 const default = Compat.withServices(nil)

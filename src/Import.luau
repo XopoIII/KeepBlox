@@ -45,8 +45,9 @@ export type Importer = {
 	--> when the old value is at the same key of this store.
 	fetch: ((services: Services.Services, key: string) -> (any, Services.KeyInfo?))?,
 	--> Understands a value the old library stored. Pure and quick: it may run inside a transform.
-	--> `now` is Unix seconds.
-	read: (value: any, info: Services.KeyInfo?, now: number) -> Found,
+	--> `now` is Unix seconds. `force` takes the value even while the old library's lock is fresh
+	--> (`steal`); an importer that cannot tell ignores it.
+	read: (value: any, info: Services.KeyInfo?, now: number, force: boolean?) -> Found,
 }
 
 --> What the claim should start a missing key from.
@@ -84,13 +85,20 @@ const function retrying(
 end
 
 --> Looks at `key` before the claim. A missing KeepBlox key with old data elsewhere gives that data;
---> anything else lets the claim go ahead as usual (it converts a same-key old value itself).
-function Import.prepare(context: Session.Context, key: string, importer: Importer, cancel: (() -> boolean)?): Prepared
+--> anything else lets the claim go ahead as usual (it converts a same-key old value itself). `force`
+--> (`steal`) takes an old value while its library's lock is still fresh.
+function Import.prepare(
+	context: Session.Context,
+	key: string,
+	importer: Importer,
+	cancel: (() -> boolean)?,
+	force: boolean?
+): Prepared
 	const clock = context.services.clock
 	const deadline = context.deadline or clock.now() + context.config.loadTimeout
 	local delay = context.config.backoffMin
 	while true do
-		const stopped, current = retrying(context, deadline, cancel, function(): (any, any)
+		const stopped, current, info = retrying(context, deadline, cancel, function(): (any, any)
 			return context.dataStore:GetAsync(key, false)
 		end)
 		if stopped then
@@ -105,16 +113,16 @@ function Import.prepare(context: Session.Context, key: string, importer: Importe
 			if importer.fetch ~= nil then
 				return { ok = true } -- not the old library's key: the claim quarantines it
 			end
-			found = importer.read(current, nil, clock.time())
+			found = importer.read(current, info, clock.time(), force)
 		elseif importer.fetch ~= nil then
 			const fetch = importer.fetch
-			const failed, old, info = retrying(context, deadline, cancel, function(): (any, any)
+			const failed, old, oldInfo = retrying(context, deadline, cancel, function(): (any, any)
 				return fetch(context.services, key)
 			end)
 			if failed then
 				return { ok = false, reason = failed :: any }
 			end
-			found = if old == nil then { kind = "none" } :: Found else importer.read(old, info, clock.time())
+			found = if old == nil then { kind = "none" } :: Found else importer.read(old, oldInfo, clock.time(), force)
 		end
 		if found.kind == "data" then
 			return {

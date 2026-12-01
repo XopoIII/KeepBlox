@@ -7,12 +7,10 @@
 const Profile = require("../Profile")
 const Record = require("../Record")
 const Services = require("../Services")
+const Types = require("./Types")
 
-export type Connection = { Disconnect: (self: Connection) -> () }
-export type PSSignal = {
-	Connect: (self: PSSignal, listener: (...any) -> ()) -> Connection,
-	Fire: (self: PSSignal, ...any) -> (),
-}
+export type Connection = Types.Connection
+export type PSSignal = Types.Signal
 
 const CompatProfile = {}
 
@@ -52,7 +50,11 @@ const LAST_SAVE_REASON: { [string]: string } = {
 CompatProfile.reconcile = Record.reconcile
 
 --> The ProfileStore face of an open KeepBlox profile.
-function CompatProfile.active(profile: Profile.Profile, template: { [any]: any }, services: Services.Services): any
+function CompatProfile.active(
+	profile: Profile.Profile,
+	template: { [any]: any },
+	services: Services.Services
+): Types.Profile
 	const spawn = services.clock.spawn
 	local ended = false
 	const self: any = {
@@ -121,7 +123,7 @@ function CompatProfile.active(profile: Profile.Profile, template: { [any]: any }
 	function self.MessageHandler(_: any, handler: (message: any, processed: () -> ()) -> ())
 		profile:onMessage(handler)
 	end
-	return self
+	return self :: Types.Profile
 end
 
 --> The ProfileStore face of a profile read without a session (`GetAsync`). `overwrite` stores its
@@ -131,7 +133,7 @@ function CompatProfile.view(
 	template: { [any]: any },
 	services: Services.Services,
 	overwrite: (data: any) -> ()
-): any
+): Types.Profile
 	const spawn = services.clock.spawn
 	const self: any = {
 		Data = record.Data,
@@ -174,7 +176,7 @@ function CompatProfile.view(
 	function self.MessageHandler(_: any)
 		error("KeepBlox: messages are handled by an active session, not in view mode", 2)
 	end
-	return self
+	return self :: Types.Profile
 end
 
 return CompatProfile

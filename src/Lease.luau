@@ -48,6 +48,10 @@ export type Snapshot = Snapshots.Snapshot
 const MAP = "KB_servers"
 -- What one store's snapshots may take of a server's entry (an entry holds at most 32 KB).
 const ENTRY_SHARE = 24_000
+-- What all of a server's stores' snapshots may take together. The rest of the entry (the beat count,
+-- requests, stamps and keys) has room under the item's 32 KB limit.
+const ENTRY_LIMIT = 26_000
+const OVERHEAD = 4_000
 
 const Lease = {}
 
@@ -68,20 +72,32 @@ end
 
 --> One beat of this server for the store of `context`: the count moves, this store's snapshots are
 --> replaced, and its requests are taken out and returned (the store hands over the sessions they
---> name). Each session learns whether it is covered. Nil when the beat failed. `final`: the last beat of
---> a closing server, whose releases did not land: `sessions` are those, snapshotted as they end.
-function Lease.beat(context: Types.Context, sessions: { [string]: Types.Session }, final: boolean?): Requests?
+--> name). Each session learns whether it is covered. Nil and the error when the beat failed. `final`:
+--> the last beat of a closing server, whose releases did not land: `sessions` are those, snapshotted
+--> as they end.
+---
+--> All of a server's stores share one entry, so its snapshots are budgeted together: each store may
+--> take `ENTRY_LIMIT` divided by the number of stores, and the rest stays out (those sessions write at
+--> `renewFallback` instead). Without the budget, two busy stores would take the entry past the 32 KB
+--> item limit and neither beat would land.
+function Lease.beat(
+	context: Types.Context,
+	sessions: { [string]: Types.Session },
+	final: boolean?
+): (Requests?, string?)
 	const store = map(context)
 	if store == nil then
-		return nil
+		return nil, nil
 	end
 	const prefix = `{context.storeName}/`
 	const taken = Snapshots.take(context, sessions, ENTRY_SHARE, final)
 	local requested: Requests = {}
+	local kept: { [string]: boolean }? = nil
 	const stamp = Once.stamp()
-	const ok = call(context, function(): any
+	const ok, err = call(context, function(): any
 		return store:UpdateAsync(context.identity.jobId, function(current: any): any
 			requested = {}
+			kept = nil
 			const entry = if type(current) == "table" then current else {}
 			const stamps = if type(entry.k) == "table" then entry.k else {}
 			const latest = tonumber(stamps[context.storeName])
@@ -98,32 +114,68 @@ function Lease.beat(context: Types.Context, sessions: { [string]: Types.Session 
 					requests[id] = requester
 				end
 			end
-			-- Other stores' snapshots stay; this store's are replaced.
-			const function replace(old: any, new: { [string]: Snapshot }): { [string]: any }
-				const kept = {}
+			-- Other stores' snapshots stay; this store's are replaced, up to the budget left for it.
+			local stores = 0
+			for _ in stamps do
+				stores += 1
+			end
+			const budget = ENTRY_LIMIT - OVERHEAD
+			local otherBytes = 0
+			const function foreign(old: any): { [string]: any }
+				const result = {}
 				for id, snapshot in if type(old) == "table" then old else {} do
 					if string.sub(id, 1, #prefix) ~= prefix then
-						kept[id] = snapshot
+						result[id] = snapshot
+						const size = if type(snapshot) == "table" then tonumber(snapshot.z) else nil
+						otherBytes += (size or context.config.snapshotBytes) + #id + 8
 					end
 				end
-				for key, snapshot in new do
-					kept[prefix .. key] = snapshot
-				end
-				return kept
+				return result
 			end
+			const whole, edits = foreign(entry.s), foreign(entry.x)
+			const allowance = math.max(0, math.min(math.floor(budget / math.max(stores, 1)), budget - otherBytes))
+			const mine: { [string]: boolean } = {}
+			local used = 0
+			const function add(old: { [string]: any }, new: { [string]: Snapshot })
+				const keys = {}
+				for key in new do
+					table.insert(keys, key)
+				end
+				table.sort(keys)
+				for _, key in keys do
+					const snapshot = new[key]
+					const id = prefix .. key
+					const size = tonumber(snapshot.z) or context.config.snapshotBytes
+					const cost = size + #id + 8
+					if used + cost <= allowance then
+						old[id] = snapshot
+						used += cost
+						mine[key] = true
+					end
+				end
+			end
+			add(whole, taken.whole)
+			add(edits, taken.edits)
+			kept = mine
 			return {
 				n = (tonumber(entry.n) or 0) + 1,
 				r = requests,
-				s = replace(entry.s, taken.whole),
-				x = replace(entry.x, taken.edits),
+				s = whole,
+				x = edits,
 				k = stamps,
 			}
 		end, context.config.snapshotTtl)
 	end)
-	for _, session in sessions do
-		session.snapshotted = ok and taken.covered[session] == true
+	if not ok then
+		return nil, tostring(err)
 	end
-	return if ok then requested else nil
+	for _, session in sessions do
+		const key = session.key
+		const had = taken.whole[key] ~= nil or taken.edits[key] ~= nil
+		const covered = if had then kept ~= nil and kept[key] == true else taken.covered[session] == true
+		session.snapshotted = covered
+	end
+	return requested, nil
 end
 
 --> The server `jobId`'s entry now (nil when it has none), or false when MemoryStore gave no answer.

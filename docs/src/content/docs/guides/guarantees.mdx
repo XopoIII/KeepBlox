@@ -98,6 +98,7 @@ When `profile:save()` returns `true`, or a release finishes, that data is in the
 write from any server replaces it with older data.
 
 - `tests/unit/Store.luau`: "Store: load, change, save, release"
+- `tests/unit/Snapshot.luau`: "Snapshot: a save that fails never puts back a beat older than the last save"
 - `tests/unit/Complaints.luau`: "Complaints: an autosave in flight never re-locks a released key (DocumentService#119)"
 - `tests/scenario/KeepBlox.luau`: "KeepBlox: hand-overs lose nothing and leave no stale owner"
 - `tests/scenario/KeepBlox.luau`: "KeepBlox: random play with crashes keeps every invariant"
@@ -163,6 +164,12 @@ trades and purchases must stop on the stale copy.
 - `tests/scenario/KeepBlox.luau`: "KeepBlox: an owner cut off from messaging hands over at its next renewal (baseline: 244 s stale)"
 - `tests/unit/Lease.luau`: "Lease: an owner cut off from MessagingService hands over at its next beat, with a final save"
 
+A failed edit or trade puts the data back into the same tables, not into copies: a game's
+`local inv = profile.Data.inv` still reaches the profile afterwards, and a write through it is saved.
+
+- `tests/unit/Edit.luau`: "Edit: a failed edit leaves the tables the game holds in place"
+- `tests/unit/Trade.luau`: "Trade: a failed trade leaves the tables the game holds in place"
+
 ## One bad value never costs the play around it
 
 A data store rejects a whole write for one value it cannot encode (bad UTF-8, a function, an Instance),
@@ -178,9 +185,10 @@ repaired in what is stored, and the rest of the data is stored as it is:
 `store.onError` names each repair once, with its path, such as `stored with a repair:
 Data.inventory[12].name: string is not valid UTF-8; its bad bytes were replaced`. The game's own data
 is not touched. What cannot be repaired, a mixed table, an array with holes, a dictionary with number
-keys or data over the 4 MB limit, is refused with its path. Then the last snapshot that could be stored is what gets stored, the lease is
-still renewed, and the release still goes through. In the `poison` benchmark a bad string loses no
-play: 0 steps, against 258 for ProfileStore.
+keys or data over the 4 MB limit, is refused with its path. Then the last snapshot that could be stored is what gets stored, if it
+still passes the schema, the lease is still renewed, and the release still goes through. Such a save
+answers `false` through `profile:save()`: the store holds the last good play, not the data as of the
+call. In the `poison` benchmark a bad string loses no play: 0 steps, against 258 for ProfileStore.
 
 - `tests/unit/Validate.luau`: "Validate: every refusal names the path of the bad value"
 - `tests/unit/Validate.luau`: "Validate: a cycle is refused, a shared table is not"
@@ -191,6 +199,7 @@ play: 0 steps, against 258 for ProfileStore.
 - `tests/unit/Snapshot.luau`: "Snapshot: a bad value does not stop the snapshots; a crash keeps the play around it"
 - `tests/unit/Receipts.luau`: "Receipts: a bad value the data store would refuse does not hold up a purchase: it is repaired"
 - `tests/unit/Differential.luau`: "Differential: repair leaves storable data alone, and leaves nothing but a table's shape to refuse"
+- `tests/unit/Snapshot.luau`: "Snapshot: a beat never carries data the schema refuses"
 - `tests/unit/Snapshot.luau`: "Snapshot: when the data turns unstorable, the last good snapshot is what gets stored"
 - `tests/unit/Migrate.luau`: "Migrate: a save that breaks the schema is refused with its path"
 - `tests/scenario/KeepBlox.luau`: "KeepBlox: bad data never blocks the release (baseline: the next server waits 46 s)"
@@ -316,9 +325,14 @@ snapshot first; edits only onto the data they were made against. A profile whose
 for a snapshot is written every `renewFallback` (30 seconds) instead, so that is the most it can lose.
 In the benchmark, a crash lost 4 steps of play at worst, against 287 for ProfileStore. On Roblox's
 real services a crashed owner was taken over in 11.6-12.9 s, losing at most one beat.
+All of a server's stores share one beat entry, and its snapshots are budgeted together: each store
+keeps its share, the rest write at `renewFallback`, and a beat that fails is reported through
+`store.onError` as `"snapshot"`.
 
 - `tests/unit/Snapshot.luau`: "Snapshot: a crash loses about one beat of play, not a renewal"
 - `tests/unit/Snapshot.luau`: "Snapshot: one older than the stored data is not used"
+- `tests/unit/Lease.luau`: "Lease: two busy stores share one entry without going over 32 KB"
+- `tests/unit/Lease.luau`: "Lease: a beat that fails is reported, once, with its reason"
 - `tests/unit/SnapshotDelta.luau`: "SnapshotDelta: a large profile loses about one beat of play to a crash, not a renewal"
 - `tests/unit/SnapshotDelta.luau`: "SnapshotDelta: things added and removed between writes come back after a crash"
 - `tests/unit/SnapshotDelta.luau`: "SnapshotDelta: edits made against other data than the record's are not used"

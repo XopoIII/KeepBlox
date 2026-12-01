@@ -2,32 +2,12 @@
 --- Moving from another library (Import, Importers), with values in each library's documented format.
 --- bench/ImportCheck.luau does the same with values the real libraries wrote in the simulator.
 const KeepBlox = require("@keepblox")
+const Rig = require("./ImportRig")
 const Sim = require("./Sim")
 const Spec = require("../Spec")
-const World = require("@fakes/World")
 
-const TEMPLATE = { coins = 0, level = 1 }
-
-const function setup(options: { [string]: any }): (World.World, World.Server, KeepBlox.Store)
-	const world = World.new(5)
-	const server = world:server({ name = "A", players = 1 })
-	const storeOptions: any = { template = TEMPLATE, services = server.services }
-	for key, value in options do
-		storeOptions[key] = value
-	end
-	return world, server, KeepBlox.store("Profiles", storeOptions)
-end
-
-const function stored(world: World.World, store: string, key: string): any
-	const latest = world.backend:latest(`{store}/global`, key)
-	return if latest then latest.value else nil
-end
-
-const function seed(world: World.World, server: World.Server, store: string, key: string, value: any)
-	Sim.run(world.scheduler, "A", function()
-		server.services.dataStores:GetDataStore(store):SetAsync(key, value)
-	end, world.scheduler.now + 2)
-end
+const setup, stored, seed = Rig.setup, Rig.stored, Rig.seed
+const TEMPLATE = Rig.TEMPLATE
 
 const function docs(data: any, locked: boolean, at: number, version: number?): any
 	return {
@@ -126,41 +106,6 @@ Spec.test("Import: a key KeepBlox already has never reads the old store", functi
 	end, world.scheduler.now + 60)
 end)
 
-Spec.test("Import: an old value at the same key is converted in place, inside the claim (DataKeep)", function()
-	const world, server, store = setup({ import = KeepBlox.importers.DataKeep({}) })
-	const old = {
-		Data = { coins = 12 },
-		Metadata = { ActiveSession = nil, LastUpdate = 0, Created = 0, LoadCount = 4 },
-		GlobalUpdates = { Id = 0, Updates = {} },
-		UserIds = { 1 },
-	}
-	seed(world, server, "Profiles", "u_1", old)
-	Sim.run(world.scheduler, "A", function()
-		const result = store:load("u_1")
-		assert(result.ok, "loaded")
-		Spec.equal(result.profile.Data, { coins = 12, level = 1 })
-		Spec.equal(result.profile.UserIds, { 1 })
-		result.profile:release()
-	end, 60)
-	Spec.equal(stored(world, "Profiles", "u_1").MetaData.KeepBlox.importedFrom, "DataKeep")
-	Spec.equal(world.backend:latest("Profiles__quarantine/global", "u_1"), nil, "not quarantined")
-end)
-
-Spec.test("Import: a same-key value the old library still holds is waited on (DataKeep)", function()
-	const world, server, store = setup({ import = KeepBlox.importers.DataKeep({}), config = { loadTimeout = 20 } })
-	seed(world, server, "Profiles", "u_1", {
-		Data = { coins = 1 },
-		Metadata = { ActiveSession = { PlaceId = 1, JobId = "old" }, LastUpdate = world.epoch + 10_000 },
-		UserIds = {},
-	})
-	local result: any = nil
-	Sim.run(world.scheduler, "A", function()
-		result = store:load("u_1")
-	end, 60)
-	Spec.equal(result, { ok = false, reason = "legacyLocked" })
-	Spec.equal(stored(world, "Profiles", "u_1").Data, { coins = 1 }, "left as it was")
-end)
-
 Spec.test("Import: DataStore2's newest ordered backup is the one taken", function()
 	const world, server, store = setup({
 		import = KeepBlox.importers.DataStore2({
@@ -199,24 +144,6 @@ Spec.test("Import: Suphi's raw values, decoded when asked; a value that is not a
 		Spec.equal((store:load("u_2") :: any).profile.Data.coins, 8)
 		Spec.equal(store:load("u_3"), { ok = false, reason = "foreign" })
 	end, 60)
-end)
-
-Spec.test("Import: Lapis's lock lasts 30 minutes from the key's last update", function()
-	const world, server, store = setup({ import = KeepBlox.importers.Lapis({ store = "Lapis" }) })
-	seed(
-		world,
-		server,
-		"Lapis",
-		"u_1",
-		{ migrationVersion = 0, lastCompatibleVersion = 0, lockId = "x", data = { coins = 6 } }
-	)
-	local result: any = nil
-	world.scheduler:spawn(function()
-		result = store:load("u_1", {})
-	end, "A")
-	world.scheduler:run(world.scheduler.now + 100)
-	Spec.equal(result, nil, "held by a live Lapis session")
-	Spec.equal(stored(world, "Profiles", "u_1"), nil)
 end)
 
 Spec.test("Import: imported data runs every migration, from version 0", function()

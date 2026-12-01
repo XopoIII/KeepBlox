@@ -95,7 +95,9 @@ const function copyShared(value: { [any]: any }, copies: { [any]: any }): { [any
 		if kind == "table" then
 			result[key] = copyShared(item, copies)
 		elseif kind == "buffer" then
-			result[key] = copyBuffer(item)
+			const made = copies[item] or copyBuffer(item)
+			copies[item] = made
+			result[key] = made
 		end
 	end
 	return result
@@ -112,6 +114,25 @@ function Record.copy(value: any): any
 	end
 	const ok, result = pcall(copyFast, value, 1)
 	return if ok then result else copyShared(value, {})
+end
+
+--> A deep copy, and for every table and buffer in it the one it was copied from, so a change that
+--> does not land can be put back into the very tables the game holds (see Undo).
+function Record.snapshot(value: any): (any, { [any]: any })
+	const kind = type(value)
+	if kind == "buffer" then
+		const copy = copyBuffer(value)
+		return copy, { [copy] = value }
+	elseif kind ~= "table" then
+		return value, {}
+	end
+	const copies: { [any]: any } = {}
+	const copy = copyShared(value, copies)
+	const sources: { [any]: any } = {}
+	for original, made in copies do
+		sources[made] = original
+	end
+	return copy, sources
 end
 
 -- How many tables are compared between two calls of `pause`.

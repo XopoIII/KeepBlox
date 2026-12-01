@@ -130,6 +130,7 @@ Spec.test("Compat API: VersionQuery walks the versions as view profiles", functi
 		end
 		Spec.equal(seen, { 1, 2, 3 })
 		const newest = store:VersionQuery("u_1", { Name = "Descending" }):NextAsync()
+		assert(newest, "the newest version")
 		Spec.equal(newest.Data.coins, 3)
 	end, world.scheduler.now + 60)
 end)
@@ -142,6 +143,7 @@ Spec.test("Compat API: MessageAsync and MessageHandler, exactly once", function(
 		const store = ProfileStore.New("Profiles", { gifts = 0 })
 		Spec.equal(store:MessageAsync("u_1", { amount = 5 }), true)
 		const profile = store:StartSessionAsync("u_1")
+		assert(profile, "a session")
 		profile:MessageHandler(function(message: any, processed: () -> ())
 			profile.Data.gifts += message.amount
 			processed()
@@ -150,6 +152,7 @@ Spec.test("Compat API: MessageAsync and MessageHandler, exactly once", function(
 		profile:EndSession()
 		world.scheduler:wait(3)
 		const view = store:GetAsync("u_1")
+		assert(view, "a view")
 		Spec.equal(view.Data.gifts, 5)
 		Spec.throws(function()
 			view:MessageHandler(function() end)

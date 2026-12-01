@@ -57,7 +57,10 @@ Spec.test("Mock: Studio without API access falls back to memory after a read-onl
 	const server = world:server({ name = "A" })
 	const services: any = server.services
 	services.isStudio = true
-	world.faults:add({ error = "403: Cannot write to DataStore from studio if API access is not enabled." })
+	world.faults:add({
+		op = "GetAsync",
+		error = "403: Cannot write to DataStore from studio if API access is not enabled.",
+	})
 	const store = KeepBlox.store("Profiles", { template = { coins = 0 }, services = services })
 	const errors: { string } = {}
 	store.onError:connect(function(_: string, message: string, kind: KeepBlox.ErrorKind)

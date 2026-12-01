@@ -79,7 +79,7 @@ const function decide(
 	const kind = Record.classify(value)
 	if kind == "foreign" then
 		const adopt = mode and mode.adopt
-		const found = if adopt then adopt(value, info, now) else nil
+		const found = if adopt then adopt(value, info, now, mode ~= nil and mode.force == true) else nil
 		if found and found.kind == "data" then
 			const record = Record.fresh(found.data, now, nil)
 			record.UserIds = table.clone(found.userIds or {})

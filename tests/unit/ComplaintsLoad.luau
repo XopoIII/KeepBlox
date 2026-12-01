@@ -96,7 +96,7 @@ Spec.test(
 			profile.Data.coins = 3
 			profile:save()
 			profile.Data.blob = string.rep("x", 4_200_000)
-			Spec.equal(profile:save(), true, "the lease still renews")
+			Spec.equal(profile:save(), false, "the data was not stored")
 			profile.Data.blob = nil
 			profile.Data.coins = 4
 			profile:release()

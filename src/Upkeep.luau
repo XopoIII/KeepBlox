@@ -45,6 +45,7 @@ const LISTEN_RETRY_MAX = 30
 --> beat hangs (the renewal loop runs it every second).
 function Upkeep.beat(internals: Internals, beating: { ok: boolean, sentAt: number }): (() -> (), () -> ())
 	const clock = internals.context().services.clock
+	local lastProblem: string? = nil
 	const function trusted(context: Session.Context, sentAt: number): boolean
 		return clock.now() - sentAt <= 1.5 * context.config.heartbeat
 	end
@@ -65,7 +66,15 @@ function Upkeep.beat(internals: Internals, beating: { ok: boolean, sentAt: numbe
 			return
 		end
 		const sentAt = clock.now()
-		const requested = Lease.beat(context, internals.sessions)
+		const requested, problem = Lease.beat(context, internals.sessions)
+		-- A beat that fails is not silent: without it, newcomers wait on the lease and a crash loses
+		-- the play since the last renewal. One report per run of the same failure.
+		if problem ~= lastProblem then
+			lastProblem = problem
+			if problem then
+				context.report("", `beat failed: {problem}`, "snapshot")
+			end
+		end
 		-- A beat that landed too late to have been trusted still brings its requests, but no trust.
 		if requested ~= nil and trusted(context, sentAt) then
 			beating.sentAt = math.max(beating.sentAt, sentAt)

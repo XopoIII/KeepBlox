@@ -121,6 +121,28 @@ Spec.test("Edit: an edit that throws writes nothing and leaves the live data as 
 	end, 60)
 end)
 
+Spec.test("Edit: a failed edit leaves the tables the game holds in place", function()
+	const world = World.new(4)
+	const server = world:server({ name = "A", players = 1 })
+	const store =
+		KeepBlox.store("Profiles", { template = { coins = 0, inv = { sword = 1 } }, services = server.services })
+	local inv: any = nil
+	Sim.run(world.scheduler, "A", function()
+		const result = store:load("u_1")
+		assert(result.ok, "loaded")
+		inv = result.profile.Data.inv
+		const outcome = store:edit("u_1", function(data: any)
+			data.inv = { sword = 99 }
+			error("no such item")
+		end)
+		Spec.equal(outcome.ok, false)
+		Spec.truthy(result.profile.Data.inv == inv, "the game's table is back")
+		inv.sword = 7
+		Spec.equal(result.profile:save(), true)
+	end, 60)
+	Spec.equal(stored(world, "u_1").Data.inv.sword, 7, "a write through the game's table is saved")
+end)
+
 Spec.test("Edit: an edit that cannot be stored is refused with its path; the offline key is unchanged", function()
 	const world, store = setup()
 	local outcome: any = nil
