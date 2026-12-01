@@ -12,6 +12,7 @@ const Delta = require("./Delta")
 const Migrate = require("./Migrate")
 const Record = require("./Record")
 const Repair = require("./Repair")
+const Schema = require("./Schema")
 const Types = require("./Types")
 const Validate = require("./Validate")
 
@@ -24,6 +25,8 @@ export type Snapshot = {
 	p: { Delta.Edit }?,
 	rc: { string },
 	m: { number },
+	--> The size the snapshot's value takes in the beat's entry, in bytes (a save's own encoding).
+	z: number?,
 }
 
 --> One beat's snapshots: whole ones (`whole`) and edits (`edits`), by key; which sessions are covered, by
@@ -131,8 +134,19 @@ function Snapshots.take(
 		if text == nil then
 			continue -- too large to snapshot, and so compared by copy instead
 		elseif text == session.storedText then
+			-- The store already holds this play: a snapshot from before it is not newer than it, and
+			-- must not come back through a save's fallback (see Write).
+			session.good = nil
 			taken.covered[session] = true
 			continue
+		end
+		if context.plan.schema then
+			-- The schema is a rule a save enforces (see Session), so a beat carries only data that
+			-- passes it too: otherwise a refused save would store the very data it refused.
+			const broken = Schema.check(context.plan.schema, play)
+			if broken then
+				continue
+			end
 		end
 		local size, edits, from = encoded.size, nil :: { Delta.Edit }?, nil :: string?
 		if size > cap then
@@ -177,6 +191,7 @@ function Snapshots.take(
 			p = if edits then Record.copy(edits) else nil,
 			rc = table.clone(session.receipts),
 			m = consumed,
+			z = size,
 		}
 		if edits then
 			taken.edits[key] = snapshot

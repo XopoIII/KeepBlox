@@ -81,6 +81,24 @@ Spec.test("Trade: a change that throws or cannot be stored changes nothing", fun
 	Spec.equal(world.backend:latest("Profiles__trades/global", "x"), nil)
 end)
 
+Spec.test("Trade: a failed trade leaves the tables the game holds in place", function()
+	const world, _, store, a, b = setup()
+	const petsA, petsB = a.Data.pets, b.Data.pets
+	Sim.run(world.scheduler, "A", function()
+		const thrown = store:trade("u_a", "u_b", function(x: any, y: any)
+			x.pets = { "replaced" }
+			y.pets = { "also replaced" }
+			error("not enough", 0)
+		end)
+		Spec.equal(thrown.ok, false)
+		Spec.truthy(a.Data.pets == petsA, "A's table is back")
+		Spec.truthy(b.Data.pets == petsB, "B's table is back")
+		table.insert(petsA, "kept")
+		Spec.equal(a:save(), true)
+	end, world.scheduler.now + 30)
+	Spec.equal(stored(world, "u_a").Data.pets, { "kept" }, "a write through the game's table is saved")
+end)
+
 Spec.test("Trade: only profiles open on this server trade", function()
 	const world, _, store = setup()
 	Sim.run(world.scheduler, "A", function()

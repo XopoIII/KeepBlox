@@ -1,6 +1,7 @@
 --!strict
 --- The MemoryStore heartbeat beside the data store lock (Lease): a dead owner is known in seconds, a
 --- live one hears a request without MessagingService, and an outage falls back to the lease rule.
+const Encoding = require("@fakes/Encoding")
 const KeepBlox = require("@keepblox")
 const Lease = require("@keepblox/Lease")
 const Sim = require("./Sim")
@@ -42,6 +43,71 @@ const function takeOver(world: World.World, name: string, config: KeepBlox.Confi
 	end, world.scheduler.now + 200)
 	return took, coins
 end
+
+Spec.test("Lease: two busy stores share one entry without going over 32 KB", function()
+	const world = World.new(13)
+	const server = world:server({ name = "A", players = 40 })
+	const blob = string.rep("x", 900)
+	const errors = {}
+	const function busy(name: string): KeepBlox.Store
+		const store = KeepBlox.store(
+			name,
+			{ template = { coins = 0, blob = blob }, services = server.services, config = { snapshotBytes = 2000 } }
+		)
+		store.onError:connect(function(_key: string, message: string, kind: string)
+			if kind == "snapshot" then
+				table.insert(errors, message)
+			end
+		end)
+		return store
+	end
+	const first, second = busy("Profiles"), busy("Extra")
+	Sim.run(world.scheduler, "A", function()
+		for index = 1, 20 do
+			const a = first:load(`a_{index}`)
+			assert(a.ok, "first store")
+			a.profile.Data.coins = index
+		end
+		for index = 1, 20 do
+			const b = second:load(`b_{index}`)
+			assert(b.ok, "second store")
+			b.profile.Data.coins = index
+		end
+		world.scheduler:wait(6)
+	end, world.scheduler.now + 30)
+	Spec.equal(errors, {}, "no beat failed")
+	const entry = (world.memory.maps["sorted:KB_servers"]["job-A"] :: any).value
+	Spec.truthy(Encoding.size(entry) <= 32 * 1024, `the entry is {Encoding.size(entry)} bytes`)
+	local firstThere, secondThere = 0, 0
+	for id in entry.s or {} do
+		if string.sub(id, 1, #"Profiles/") == "Profiles/" then
+			firstThere += 1
+		elseif string.sub(id, 1, #"Extra/") == "Extra/" then
+			secondThere += 1
+		end
+	end
+	Spec.truthy(firstThere >= 8 and firstThere <= 13, `the first store kept {firstThere} snapshots`)
+	Spec.truthy(secondThere >= 8 and secondThere <= 13, `the second store kept {secondThere} snapshots`)
+end)
+
+Spec.test("Lease: a beat that fails is reported, once, with its reason", function()
+	const world = World.new(14)
+	const server = world:server({ name = "A", players = 1 })
+	const store = KeepBlox.store("Profiles", { template = TEMPLATE, services = server.services })
+	const errors = {}
+	store.onError:connect(function(_key: string, message: string, kind: string)
+		if kind == "snapshot" then
+			table.insert(errors, message)
+		end
+	end)
+	world.faults:add({ op = "MemoryStoreUpdateAsync", server = "A", error = "ItemValueSizeTooLarge: too big" })
+	Sim.run(world.scheduler, "A", function()
+		world.scheduler:wait(10)
+	end, world.scheduler.now + 10)
+	Spec.equal(#errors, 1, `reported once, got {#errors}`)
+	Spec.truthy(string.find(errors[1], "beat failed", 1, true) ~= nil, errors[1])
+	Spec.truthy(string.find(errors[1], "ItemValueSizeTooLarge", 1, true) ~= nil, errors[1])
+end)
 
 Spec.test("Lease: a crashed owner is taken over within its beat's expiry, not the lease's 35 s", function()
 	for seed = 1, 10 do

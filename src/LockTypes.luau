@@ -31,7 +31,8 @@ export type Mode = {
 	adopt: ((
 		value: any,
 		info: any,
-		now: number
+		now: number,
+		force: boolean?
 	) -> {
 		kind: string,
 		data: any?,

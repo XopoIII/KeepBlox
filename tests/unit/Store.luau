@@ -144,7 +144,9 @@ Spec.test("Store: data whose shape cannot be stored is refused with its path; th
 		profile.Data.coins = 3
 		Spec.equal(profile:save(), true)
 		profile.Data.items = mixed()
-		Spec.equal(profile:save(), true, "the lease still renews")
+		const before = stored(world, "u_1").MetaData.KeepBlox.lease
+		Spec.equal(profile:save(), false, "the data was not stored")
+		Spec.truthy(stored(world, "u_1").MetaData.KeepBlox.lease > before, "the lease still renews")
 		profile:release()
 	end, 60)
 	Spec.equal(errors, { "u_1: not saved: Data.items.1: number key in a table that is not an array [refused]" })

@@ -103,7 +103,7 @@ const function open(
 	local template = state.storedTemplate
 	const importer = state.importer
 	if importer then
-		const prepared = Import.prepare(context, key, importer, cancel)
+		const prepared = Import.prepare(context, key, importer, cancel, options ~= nil and options.steal == true)
 		if not prepared.ok then
 			state.opening[key] = nil
 			return { ok = false, reason = prepared.reason }

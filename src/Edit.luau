@@ -19,6 +19,7 @@ const Open = require("./Open")
 const Record = require("./Record")
 const Schema = require("./Schema")
 const Session = require("./Session")
+const Undo = require("./Undo")
 const Validate = require("./Validate")
 
 export type Failure = Open.Failure | "error" | "refused" | "failed"
@@ -33,22 +34,12 @@ export type Options = {
 
 const Edit = {}
 
--- Puts `data` back to `before`, in place, so references the game holds stay valid.
-const function restore(data: { [any]: any }, before: { [any]: any })
-	for key in data do
-		data[key] = nil
-	end
-	for key, value in before do
-		data[key] = value
-	end
-end
-
--- Runs `edit` on `data`; on any problem restores it and says why.
+-- Runs `edit` on `data`; on any problem restores it, in place, and says why.
 const function apply(state: Open.State, data: any, edit: (data: any) -> ()): Result?
-	const before = Record.copy(data)
+	const before = Undo.take(data)
 	const ok, problem = pcall(edit, data)
 	if not ok then
-		restore(data, before)
+		Undo.restore(data, before)
 		return { ok = false, reason = "error", message = tostring(problem) }
 	end
 	local _, refusal = Validate.check(data, "Data")
@@ -56,7 +47,7 @@ const function apply(state: Open.State, data: any, edit: (data: any) -> ()): Res
 		refusal = Schema.check(state.plan.schema, data)
 	end
 	if refusal then
-		restore(data, before)
+		Undo.restore(data, before)
 		return { ok = false, reason = "refused", message = refusal }
 	end
 	return nil

@@ -39,6 +39,25 @@ and on profiles `Data`, `LastSavedData`, `EndSession`, `Save`, `Reconcile`, `IsA
 A spec runs game code written for ProfileStore through every simulator scenario on the shim
 (`tests/unit/CompatProfileStore.luau`).
 
+## Types and autocomplete
+
+The shim carries its API as Luau types, so `ProfileStore.New`, `store:StartSessionAsync`,
+`profile:Save` and the signals complete in Studio, and a misspelt member is a type error instead of a
+nil call at run time. `New` infers the shape of `Data` from the template:
+
+```lua
+local PlayerStore = ProfileStore.New("Players", { coins = 0, settings = { music = true } })
+local profile = PlayerStore:StartSessionAsync(playerKey)
+if profile then
+	profile.Data.coins += 1 -- a number, checked
+	profile.Data.settings.music = false -- a boolean, checked
+end
+```
+
+Annotate the store as `ProfileStore.Store<PlayerData>` when the data shape comes from a type rather
+than a literal. The native API is typed throughout too; the shim's types describe the shim, including
+where it deliberately differs (`KeyInfo` is nil, for example).
+
 ## Where KeepBlox deliberately differs
 
 The shim never imitates a ProfileStore bug. Where KeepBlox's guarantee and ProfileStore's behaviour

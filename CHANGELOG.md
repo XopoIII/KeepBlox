@@ -3,6 +3,51 @@
 Every release is listed here, newest first. The format follows Keep a Changelog, and versions follow
 semantic versioning.
 
+## 0.10.4 - 2026-12-02
+
+A correctness release. The lock, the record and its on-disk format are those of 0.10.3, so a rollout
+is safe in both directions.
+
+### Fixed
+
+- **A heartbeat snapshot never carries data the schema refuses.** A beat checked what a data store can
+  hold, not what the store's schema allows, so a broken value could enter the last-good snapshot and be
+  written by the next save the schema refused. The beat now runs the same schema check as a save, and a
+  fallback checks again before it writes.
+- **A save that fails never puts an older snapshot over a newer save.** The last-good snapshot is
+  invalidated when a write stores newer data (and when the play returns to what is stored), so a 200 KB
+  save can no longer be replaced by a 100 KB beat after a later refusal.
+- **`profile:save()` answers `false` when the store does not hold the data as of the call.** A refused
+  write still renews the lease, and a release still ends with the last good data, but the answer no
+  longer says "stored" for data that was not.
+- **The DataKeep importer reads the format DataKeep writes.** v6 and later keep `Metadata` and
+  `UserIds` in the key's metadata; older versions keep them in `MetaData` and `UserIds` in the value.
+  Both are read, so real DataKeep data imports instead of being quarantined as foreign.
+- **A same-key Lapis import honours the key's update time.** The key info from the read was dropped, so
+  Lapis always looked held; a dead 30-minute lock never expired. `steal` now also takes a value whose
+  old lock is still fresh, through the importer.
+- **Two busy stores no longer overflow the shared beat entry.** The snapshots of all of a server's
+  stores are budgeted together under the MemoryStore item limit; a session that does not fit writes at
+  `renewFallback`, and a beat that fails is reported through `store.onError` as `"snapshot"`.
+- **A failed edit or trade puts data back into the same tables.** The rollback replaced nested tables
+  with copies, so a game's `local inv = profile.Data.inv` pointed at a detached table and later writes
+  through it were never saved.
+
+### Added
+
+- **The ProfileStore compatibility module is typed.** `ProfileStore.New` infers the data shape from the
+  template, and the store, profile and signals complete in Studio; the types also cover the shim's
+  deliberate differences (`KeyInfo` is nil, for example).
+
+### Evidence
+
+- 536 specs pass, including new specs for each fix above: the schema beat, the stale snapshot, the
+  refused save, both DataKeep formats, the Lapis update time and steal, two stores' beat budget, the
+  reported beat failure, and the nested tables of a failed edit and trade.
+- The type check is clean under both solvers, including the new `tests/consumer/Compat.luau` and
+  `CompatMisuse.luau`, which prove the shim's types are not `any`.
+- The strict, file-size, English, format, lint, version and package gates pass.
+
 ## 0.10.3 - 2026-12-01
 
 A release about moving from DocumentService. The lock, the record and its on-disk format are those of

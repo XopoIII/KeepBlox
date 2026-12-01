@@ -102,8 +102,10 @@ import = KeepBlox.importers.Lapis({ store = "PlayerData" })
 ```
 
 Reads `{migrationVersion, lastCompatibleVersion, lockId, data}` and takes `data`, with the key's user
-ids. A lock is dead 30 minutes after the key was last updated. A `fromVersion` that returns
-`old.migrationVersion` starts the migrations where Lapis left off.
+ids. A lock is dead 30 minutes after the key was last updated; that time comes from the key's own
+metadata, so it is honoured when the old value is at the same key too. `store:load(key, { steal = true })`
+takes the value while the old lock is still fresh, for recovering a key by hand. A `fromVersion` that
+returns `old.migrationVersion` starts the migrations where Lapis left off.
 
 ### DataKeep
 
@@ -111,8 +113,10 @@ ids. A lock is dead 30 minutes after the key was last updated. A `fromVersion` t
 import = KeepBlox.importers.DataKeep({ store = "PlayerData" })
 ```
 
-Reads `{Data, Metadata = {ActiveSession, LastUpdate, LoadCount}, GlobalUpdates, UserIds}` and takes
-`Data` and `UserIds`. A session with no update for 600 seconds (DataKeep's `assumeDeadLock`) is dead.
+Reads `{Data, GlobalUpdates}` and takes `Data`. DataKeep v6 and later keep the session metadata
+(`ActiveSession`, `LastUpdate`, `LoadCount`) and the user ids in the key's metadata; before v6 they are
+in the value, under `MetaData` and `UserIds`, and both are read. A session with no update for 600
+seconds (DataKeep's `assumeDeadLock`) is dead.
 
 ### DataStore2
 

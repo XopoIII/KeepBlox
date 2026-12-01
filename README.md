@@ -19,7 +19,7 @@ KeepBlox keeps session-locked player profiles on DataStore. It reads and writes 
 ProfileStore and speaks its lock protocol, so a game can switch by changing one `require`, run old and
 new servers side by side during the rollout, and switch back.
 
-> **Status: 0.10.3.** Everything below is proven in the simulator, against ProfileStore, five other
+> **Status: 0.10.4.** Everything below is proven in the simulator, against ProfileStore, five other
 > libraries and a game with no library. It is also checked on Roblox's real DataStore, MessagingService
 > and MemoryStore in a private test experience (`tests/live`), overload included. It runs in one live
 > public game (Grabby Pit) since early October 2026. That is one game and a short time: try it in a test
@@ -106,6 +106,9 @@ From ProfileStore or ProfileService, change one line; the keys and their format 
 local ProfileStore = require(path.to.KeepBlox.Compat.ProfileStore)
 ```
 
+The shim is typed: the store, the profile and its signals complete in Studio, and the template given
+to `New` types `profile.Data`.
+
 From DocumentService, Lapis, DataKeep, DataStore2 or Suphi's DataStore Module, point a store at the old
 data: each key moves on its first load, and the old data is only read.
 
@@ -118,7 +121,7 @@ local store = KeepBlox.store("Profiles", {
 
 ## Install
 
-- **Wally:** `KeepBlox = "xopoiii/keepblox@0.10.3"` under `[server-dependencies]`.
+- **Wally:** `KeepBlox = "xopoiii/keepblox@0.10.4"` under `[server-dependencies]`.
 - **pesde:** `pesde add xopoiii/keepblox -t roblox_server -a KeepBlox`.
 - **Studio:** `KeepBlox.rbxm` from the [latest release](https://github.com/XopoIII/KeepBlox/releases/latest).
 
