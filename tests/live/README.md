@@ -4,13 +4,13 @@ The same guarantees the simulator proves, run on Roblox's real DataStore, Messag
 MemoryStore from a Studio play server. Several virtual servers share the one real server: each is
 `RobloxServices.build()` with its own jobId, and `crash()` freezes one where it stands.
 
-**Only in the test experience** named in `roblox.env.example` (GP_TEST, which nobody plays). Data store
+**Only in the test experience** named in `roblox.env.example` (colony test, which nobody plays). Data store
 limits are shared by a whole experience (300 + 40 x players reads a minute), so a load test in a live
 game throttles its players' saves. `Env.init` refuses to run anywhere else.
 
 ## Running it
 
-1. In GP_TEST: Game Settings > Security > "Enable Studio Access to API Services", and HTTP requests
+1. In colony test: Game Settings > Security > "Enable Studio Access to API Services", and HTTP requests
    allowed (Studio fetches the check from your machine).
 2. `luneblox run tests/live/Serve` serves `src`, `tests/live` and the vendored ProfileStore on
    `http://127.0.0.1:34871/bundle.json`, read from disk on every request.

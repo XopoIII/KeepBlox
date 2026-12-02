@@ -92,7 +92,7 @@ Two rules:
 
 ## Live checks
 
-Live checks and load tests run only in the test experience named in `roblox.env.example` (GP_TEST),
+Live checks and load tests run only in the test experience named in `roblox.env.example` (colony test),
 never in a live game: data store limits are shared by the whole experience, so load there throttles real
 players. Test data goes in stores named `KB_LiveCheck_*`, and is removed afterwards.
 

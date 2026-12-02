@@ -42,6 +42,8 @@ export type State = {
 	storedTemplate: { [any]: any },
 	--> Fill missing keys from the template on load (a template store; off for the ProfileStore shim).
 	reconcile: boolean,
+	--> The store allows named idempotent edits (`features.idempotency`).
+	idempotency: boolean,
 	plan: Migrate.Plan,
 	config: Config.Config,
 	--> The store's context. Its services can change once (Studio without access switches to memory).
@@ -167,6 +169,7 @@ function Enter.session(
 		saveNow = false,
 		receipts = Record.receipts(record.MetaData),
 		storedReceipts = {},
+		storedOnce = {},
 		listener = listener,
 		pending = nil :: Session.Pending?,
 		clearJournal = journal ~= nil,
@@ -185,6 +188,11 @@ function Enter.session(
 	session.inbox:receive(Messages.list(record))
 	for _, id in session.receipts do
 		session.storedReceipts[id] = true
+	end
+	for _, entry in Record.once(record.MetaData) do
+		if type(entry) == "table" and type(entry[1]) == "string" then
+			session.storedOnce[entry[1]] = true
+		end
 	end
 	state.sessions[key] = session
 	context.deadline = nil -- the session lives on in this context; the load's deadline does not

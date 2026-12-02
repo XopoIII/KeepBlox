@@ -101,7 +101,7 @@ return {
 		breaks = "a save that lands after a newer one changes nothing",
 	},
 	{
-		file = "src/Session.luau",
+		file = "src/Write.luau",
 		from = "\t\tstamp = Once.stamp(),\n",
 		to = "\n",
 		breaks = "a session's saves are fenced",

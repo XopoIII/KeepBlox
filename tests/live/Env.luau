@@ -19,9 +19,9 @@ export type Server = {
 
 const Env = {}
 
---> The only experience the live check may run in: GP_TEST, which nobody plays (roblox.env.example).
+--> The only experience the live check may run in: colony test, which nobody plays (roblox.env.example).
 --> A live game shares its data store limits with every player, so a check there throttles their saves.
-Env.TEST_UNIVERSE = 10767242853
+Env.TEST_UNIVERSE = 10765403883
 
 Env.KeepBlox = nil :: any
 Env.RobloxServices = nil :: any

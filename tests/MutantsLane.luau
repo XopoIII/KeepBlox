@@ -49,13 +49,13 @@ return {
 	},
 	{
 		file = "src/Session.luau",
-		from = 'const ok, stored = pcall(write, context, session, false, "released", false)',
-		to = 'const ok, stored = true, write(context, session, false, "released", false)',
+		from = "const ok, outcome = pcall(Write.run, context, session, false, false, nil)",
+		to = "const ok, outcome = true, Write.run(context, session, false, false, nil)",
 		breaks = "a write that throws still answers those who joined it",
 	},
 	{
 		file = "src/Session.luau",
-		from = "pending.stored = ok and stored == true",
+		from = 'pending.stored = ok and (outcome == "stored" or outcome == "handOver")',
 		to = "pending.stored = ok",
 		breaks = "a save that was not stored answers false to those who joined it",
 	},

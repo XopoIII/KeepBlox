@@ -54,6 +54,18 @@ Spec.test("Versions: restore brings back old data, and refuses while the key is 
 	end, world.scheduler.now + 60)
 end)
 
+Spec.test("Versions: reportLosses names the fields a restore replaced, and the receipts it took back", function()
+	const world, _, store = history()
+	Sim.run(world.scheduler, "A", function()
+		const oldest = store:versions("u_1")[1].version
+		Spec.equal(store:restore("u_1", oldest, { reportLosses = true }), {
+			ok = true,
+			purchasesSince = {},
+			losses = { fields = { "coins" }, receipts = {} },
+		})
+	end, world.scheduler.now + 60)
+end)
+
 -- Seen live (2026-09-30): a support tool restored a version the release had just overwritten, and got
 -- "notAProfile"; a mistyped id threw out of `restore`.
 Spec.test("Versions: a version that is gone, or an id that is not one, is 'noVersion', never an error", function()

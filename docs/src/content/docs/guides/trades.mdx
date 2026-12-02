@@ -39,6 +39,38 @@ After `change` returns, both results are checked as a save checks them: every va
 and a store with a schema checks the schema. A refusal puts both tables back and returns
 `"refused"`, with the message naming the path of the bad value.
 
+## More than two profiles
+
+`store:tx` is the same transaction over a list of keys:
+
+```lua
+local result = store:tx({ keyA, keyB, keyC }, function(dataA, dataB, dataC)
+	dataA.coins -= 100
+	dataB.coins += 60
+	dataC.coins += 40
+end)
+```
+
+Every key must be open on this server, and the keys must be different. The same record in
+`"<store>__trades"` is the commit point: either every profile changes or none does, and a profile that
+loads with a journal settles the transaction from that record. All lanes are held in key order, so two
+transactions on overlapping profiles never wait on each other forever. The result reasons are the same
+as for `trade`; `"notHere"` names any key that is not open here, and duplicate keys raise an error.
+
+A transaction can carry an `id`, which makes it idempotent:
+
+```lua
+local result = store:tx({ keyA, keyB, keyC }, change, { id = "trade:" .. tradeId })
+if result.ok and result.applied == false then
+	-- This id already committed; nothing changed now.
+end
+```
+
+The id is the record's key in `"<store>__trades"`. A retry that finds it `"done"` answers
+`{ ok = true, applied = false }` without touching the profiles. A record still `"open"` or
+`"aborted"` answers `"failed"`: let the profiles settle it on their next load before retrying with a
+new id.
+
 ## The commit
 
 Each profile has one write lane, the queue its saves go through. The trade holds both lanes for its

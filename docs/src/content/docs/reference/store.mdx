@@ -84,8 +84,10 @@ The module exports the types of everything above, for annotating a game's own co
 |---|---|
 | `KeepBlox.Store<T>`, `KeepBlox.StoreOptions` | A store, and the options `KeepBlox.store` takes. |
 | `KeepBlox.SharedStore`, `KeepBlox.SharedOptions` | A shared store, and the options `KeepBlox.shared` takes. |
-| `KeepBlox.Profile<T>`, `KeepBlox.EndReason` | A profile, and what its `onEnded` fires with. |
+| `KeepBlox.Profile<T>`, `KeepBlox.EndReason`, `KeepBlox.SaveOutcome` | A profile, what its `onEnded` fires with, and what one save did for `onSaveAnswered`. |
 | `KeepBlox.LoadOptions`, `KeepBlox.LoadResult<T>`, `KeepBlox.LoadFailure` | What `store:load` takes and answers, and the `reason` of a failure. |
+| `KeepBlox.Losses`, `KeepBlox.RestoreOptions` | What a `reportLosses` edit or restore answers, and the options `store:restore` takes. |
+| `KeepBlox.Quantity`, `KeepBlox.QuantityDeclaration` | A limited stock, and what `quantities` declares. |
 | `KeepBlox.ErrorKind` | The third argument of `onError`: what a problem is about, one word of a fixed list. |
 | `KeepBlox.ReceiptOptions`, `KeepBlox.Receipt`, `KeepBlox.ReceiptDecision` | What `store:receipts` and `KeepBlox.processReceipt` take, a purchase, and the name `store:receipts` answers with. |
 | `KeepBlox.Config`, `KeepBlox.ConfigOverrides` | Every setting, and the `config` option: any of them. |
@@ -235,20 +237,35 @@ key is told to save soon. A message that cannot be stored raises an error. See
 ### edit
 
 ```lua
-store:edit(key: string, edit: (data) -> (), options: { cancel: (() -> boolean)? }?): EditResult
+store:edit(key: string, edit: (data) -> (), options: { cancel: (() -> boolean)?, reportLosses: boolean?, id: string? }?): EditResult
 ```
 
 Edits a key, open here or held by nobody, without kicking anyone. Returns
-`{ ok = true, data = copy }` or `{ ok = false, reason, message }`; `"inUse"` means a live server holds
-the key, so send it a message instead. See [Messages and edits](/KeepBlox/guides/messages-and-edits/).
+`{ ok = true, data = copy, applied?, losses? }` or `{ ok = false, reason, message }`; `"inUse"` means
+a live server holds the key, so send it a message instead. `losses.fields` names the top-level fields
+the edit removed or changed, and is present only with `reportLosses = true`. With `id`, the edit is
+idempotent: `applied` is `true` when this call made the change and `false` when that id was already
+stored. It requires `features = { idempotency = true }` on the store. See
+[Messages and edits](/KeepBlox/guides/messages-and-edits/).
 
 ### trade
 
 ```lua
-store:trade(keyA: string, keyB: string, change: (dataA, dataB) -> ()): TradeResult
+store:trade(keyA: string, keyB: string, change: (dataA, dataB) -> (), options: { id: string? }?): TradeResult
 ```
 
-One change to two profiles open on this server, landing in both or neither. See
+One change to two profiles open on this server, landing in both or neither. With `id`, a retry with
+the same id answers `{ ok = true, applied = false }` when that transaction already committed. See
+[Trades](/KeepBlox/guides/trades/).
+
+### tx
+
+```lua
+store:tx(keys: { string }, change: (...data) -> (), options: { id: string? }?): TradeResult
+```
+
+One change to several profiles open on this server, landing in all or in none. The keys must be
+different, and every one must be open here. `id` makes the transaction idempotent as for `trade`. See
 [Trades](/KeepBlox/guides/trades/).
 
 ### receipts
@@ -283,12 +300,22 @@ in its UTC hour, or an id that is not well formed) or it is not a profile. A fai
 ### restore
 
 ```lua
-store:restore(key: string, version: string): { ok: true, purchasesSince: { string } } | { ok: false, reason: "inUse" | "notAProfile" | "noVersion" | "failed" }
+store:restore(key: string, version: string, options: { reportLosses: boolean? }?): { ok: true, purchasesSince: { string }, losses? } | { ok: false, reason: "inUse" | "notAProfile" | "noVersion" | "failed" }
 ```
 
 Makes a version's data current. Refuses with `"inUse"` while any server holds the key.
 `purchasesSince` names the purchases granted after that version: the restored data no longer holds
-them, and they are not granted again.
+them, and they are not granted again. With `reportLosses = true`, `losses.fields` names the top-level
+fields the restore removed or changed, and `losses.receipts` repeats `purchasesSince`.
+
+### quantity
+
+```lua
+store:quantity(name: string): Quantity
+```
+
+A declared limited stock, sold from every server without overselling. `name` must be in the store's
+`quantities` option. See [Limited items](/KeepBlox/guides/quantities/).
 
 ### leaderboard
 

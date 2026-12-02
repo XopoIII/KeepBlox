@@ -51,10 +51,11 @@ const function check(names: { string }, where: string)
 end
 
 Spec.test("Typings: every Store and Profile field, and every export, is declared for roblox-ts", function()
-	check(fields("src/Store.luau", "Store"), "Store")
+	check(fields("src/StoreTypes.luau", "Store"), "Store")
 	check(fields("src/Profile.luau", "Profile"), "Profile")
 	check(fields("src/Config.luau", "Config"), "Config")
 	check(fields("src/Tally.luau", "Tally"), "Tally")
+	check(fields("src/QuantityParts/Shapes.luau", "Quantity"), "Quantity")
 	check(exported(), "KeepBlox")
 end)
 

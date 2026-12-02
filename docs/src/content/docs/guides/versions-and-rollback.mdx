@@ -48,11 +48,16 @@ that version is not a profile. A version stored compressed is returned decompres
 ## restore
 
 ```lua
-const result = store:restore(`u_{userId}`, version)
+const result = store:restore(`u_{userId}`, version, { reportLosses = true })
 if not result.ok then
 	warn(`restore refused: {result.reason}`)
-elseif #result.purchasesSince > 0 then
-	warn(`these purchases were rolled back and must be made good: {table.concat(result.purchasesSince, ", ")}`)
+else
+	if #result.purchasesSince > 0 then
+		warn(`these purchases were rolled back and must be made good: {table.concat(result.purchasesSince, ", ")}`)
+	end
+	if #result.losses.fields > 0 then
+		warn(`restore changed: {table.concat(result.losses.fields, ", ")}`)
+	end
 end
 ```
 
@@ -68,7 +73,13 @@ or refund it). Only ids still in the kept purchase history are known.
 The record also notes the restore in `MetaData.KeepBlox.restored = { from = version, at = time }`, so
 a later look at the key shows it was rolled back.
 
-It returns `{ ok = true, purchasesSince = { ... } }` or `{ ok = false, reason = ... }`:
+With `{ reportLosses = true }`, an ok result also carries
+`losses = { fields = { ... }, receipts = { ... } }`: the top-level fields the restore removed or
+changed, compared deeply, and the same purchase ids as `purchasesSince`. The walk is off by default
+because a large profile is compared in full; turn it on when a support tool must show what a restore
+takes away.
+
+It returns `{ ok = true, purchasesSince = { ... }, losses? }` or `{ ok = false, reason = ... }`:
 
 | Reason | When |
 |---|---|

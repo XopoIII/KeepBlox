@@ -44,6 +44,8 @@ declare namespace KeepBlox {
 		connect(listener: (...args: T) => void): Connection;
 	}
 
+	type SaveOutcome = "stored" | "refused" | "failed" | "lost" | "handOver";
+
 	interface Profile<T extends object> {
 		Data: T;
 		LastSavedData: T;
@@ -55,6 +57,8 @@ declare namespace KeepBlox {
 		readonly lastSavedAt: number;
 		readonly onSaving: Signal<[final: boolean, reason?: EndReason]>;
 		readonly onSaved: Signal<[saved: T]>;
+		/** Fires after every save attempt, successful or not. */
+		readonly onSaveAnswered: Signal<[stored: boolean, outcome: SaveOutcome, final: boolean]>;
 		readonly onEnded: Signal<[reason: EndReason]>;
 		isActive(): boolean;
 		save(): boolean;
@@ -85,13 +89,41 @@ declare namespace KeepBlox {
 		limit?: number;
 	}
 
+	/** What a `reportLosses` edit or restore took away. */
+	interface Losses {
+		/** Top-level fields the change removed or changed. */
+		fields: string[];
+		/** Purchase ids taken back, when the caller has them (a restore). */
+		receipts?: string[];
+	}
+
+	interface RestoreOptions {
+		reportLosses?: boolean;
+	}
+
 	/** `purchasesSince`: purchase ids granted after the version, which the restored data no longer holds. */
 	type Restored =
-		| { ok: true; purchasesSince: string[] }
-		| { ok: false; reason: "inUse" | "notAProfile" | "failed" };
+		| { ok: true; purchasesSince: string[]; losses?: Losses }
+		| { ok: false; reason: "inUse" | "notAProfile" | "noVersion" | "failed" };
 	type Sent = { ok: true } | { ok: false; reason: "full" | "foreign" | "failed" };
-	type EditResult<T> = { ok: true; data: T } | { ok: false; reason: LoadFailure | "error" | "refused" | "failed"; message?: string };
-	type TradeResult = { ok: true } | { ok: false; reason: "notHere" | "error" | "refused" | "lost" | "failed"; message?: string };
+	type EditResult<T> =
+		| { ok: true; data: T; applied?: boolean; losses?: Losses }
+		| { ok: false; reason: LoadFailure | "error" | "refused" | "failed"; message?: string };
+
+	interface EditOptions {
+		cancel?: () => boolean;
+		reportLosses?: boolean;
+		/** Names this logical edit, so a retry applies it once; requires `features.idempotency`. */
+		id?: string;
+	}
+	type TradeResult =
+		| { ok: true; applied?: boolean }
+		| { ok: false; reason: "notHere" | "error" | "refused" | "lost" | "failed"; message?: string };
+
+	interface TradeOptions {
+		/** Names the transaction, so a retry with the same id does not apply it twice. */
+		id?: string;
+	}
 
 	interface Receipt {
 		PlayerId: number;
@@ -120,11 +152,13 @@ declare namespace KeepBlox {
 		message(key: string, message: object): Sent;
 		versions(key: string, query?: VersionQuery): Version[];
 		readVersion(key: string, version: string): T | undefined;
-		restore(key: string, version: string): Restored;
+		restore(key: string, version: string, options?: RestoreOptions): Restored;
 		receipts(options: ReceiptOptions<T>): (receipt: Receipt) => ReceiptDecision;
-		edit(key: string, edit: (data: T) => void, options?: { cancel?: () => boolean }): EditResult<T>;
+		edit(key: string, edit: (data: T) => void, options?: EditOptions): EditResult<T>;
 		close(): void;
-		trade(keyA: string, keyB: string, change: (dataA: T, dataB: T) => void): TradeResult;
+		trade(keyA: string, keyB: string, change: (dataA: T, dataB: T) => void, options?: TradeOptions): TradeResult;
+		tx(keys: string[], change: (...data: T[]) => void, options?: TradeOptions): TradeResult;
+		quantity(name: string): Quantity;
 		leaderboard(name: string, query?: LeaderboardQuery): LeaderboardEntry[];
 		/** The entry nearest above `value` (the lowest value higher than it), or undefined. */
 		leaderboardAbove(name: string, value: number, query?: LeaderboardQuery): LeaderboardEntry | undefined;
@@ -162,6 +196,43 @@ declare namespace KeepBlox {
 	/** A step up, or a step up and back down (for a release that can be rolled back). */
 	type Migration = ((data: any) => unknown) | { up: (data: any) => unknown; down: (data: any) => unknown };
 
+	interface QuantityDeclaration {
+		parts: number;
+		mode: "Final" | "Open";
+		stock?: number;
+		closed?: boolean;
+	}
+
+	type QuantityFailure = "missing" | "closed" | "short" | "expired" | "failed";
+
+	interface HoldHandle {
+		id: string;
+		part: number;
+		count: number;
+	}
+
+	interface QuantityTotal {
+		sold: number;
+		free: number;
+		held: number;
+	}
+
+	type TakeResult =
+		| { ok: true; took: { part: number }; applied: boolean }
+		| { ok: false; reason: QuantityFailure };
+
+	interface Quantity {
+		readonly name: string;
+		open(): LuaTuple<[boolean, QuantityFailure | undefined]>;
+		take(count: number, options?: { id?: string }): TakeResult;
+		hold(count: number, seconds: number): LuaTuple<[boolean, HoldHandle | QuantityFailure]>;
+		confirm(hold: HoldHandle, options?: { id?: string }): LuaTuple<[boolean, QuantityFailure | undefined]>;
+		release(hold: HoldHandle): LuaTuple<[boolean, QuantityFailure | undefined]>;
+		deposit(count: number): LuaTuple<[boolean, QuantityFailure | undefined]>;
+		close(): LuaTuple<[boolean, QuantityFailure | undefined]>;
+		total(): LuaTuple<[QuantityTotal | undefined, QuantityFailure | undefined]>;
+	}
+
 	interface StoreOptions<T extends object> {
 		template?: T;
 		schema?: SchemaNode;
@@ -172,11 +243,14 @@ declare namespace KeepBlox {
 		config?: ConfigOverrides;
 		mock?: boolean | string;
 		reconcile?: boolean;
+		/** Opt-in features that write extra record metadata; off by default for ProfileStore rollouts. */
+		features?: { idempotency?: boolean };
 		studio?: "live" | "memory" | "copy";
 		import?: Importer;
 		leaderboards?: Record<string, ((data: T) => number | undefined) | PeriodLeaderboard<T>>;
 		leaderboardOptions?: { interval?: number; cache?: number };
 		compress?: { above: number };
+		quantities?: Record<string, QuantityDeclaration>;
 	}
 
 	interface SharedOptions<T extends object> {

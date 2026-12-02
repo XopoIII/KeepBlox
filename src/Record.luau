@@ -244,6 +244,8 @@ function Record.ours(meta: any): {
 	applied: { any }?,
 	--> A shared document's update ids refused by a retry, `{id, at, {reason, message}}` (see Shared).
 	refused: { any }?,
+	--> Idempotent edits this record has applied, `{id, at}` (see Edit).
+	once: { any }?,
 	--> The stamp and load count of the newest lock-guarded write (see Once): `{loadCount, stamp}`.
 	fence: { number }?,
 	--> The session a claim took the key from, kept until this load's first save, so a claim tried
@@ -265,6 +267,13 @@ end
 function Record.receipts(meta: any): { string }
 	const ours = if type(meta) == "table" then meta.KeepBlox else nil
 	const list = if type(ours) == "table" then ours.receipts else nil
+	return if type(list) == "table" then table.clone(list) else {}
+end
+
+--> The idempotent edit ids a record holds, `{id, at}` entries (see Edit).
+function Record.once(meta: any): { any }
+	const ours = if type(meta) == "table" then meta.KeepBlox else nil
+	const list = if type(ours) == "table" then ours.once else nil
 	return if type(list) == "table" then table.clone(list) else {}
 end
 

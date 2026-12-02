@@ -67,6 +67,18 @@ profile.onSaved:connect(function(saved) ... end)
 
 Fires with a copy of the stored data after every write that was stored, renewals included.
 
+### onSaveAnswered
+
+```lua
+profile.onSaveAnswered:connect(function(stored: boolean, outcome: SaveOutcome, final: boolean) ... end)
+```
+
+Fires after every save attempt, successful or not: `stored` says whether the store holds the data as
+of that write, `outcome` is what the write did (`"stored"`, `"refused"`, `"failed"`, `"lost"` or
+`"handOver"`), and `final` is true for the release's final save. A renewal fires it too. Unlike
+`onSaved`, a refused or failed write fires it with `stored = false`, so a game can report a save that
+did not land.
+
 ### onEnded
 
 ```lua

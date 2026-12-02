@@ -75,6 +75,8 @@ export type Payload = {
 	consumed: { [number]: boolean }?,
 	--> Purchase receipt ids granted into `data`, stored by this same write.
 	receipts: { string }?,
+	--> An idempotent edit's id, stored with `data` by this same write (see Edit).
+	once: { id: string, at: number }?,
 	--> The schema version `data` is at, stored with it.
 	schemaVersion: number?,
 	--> An open trade's journal, stored with `data` (see Trade); false clears it.

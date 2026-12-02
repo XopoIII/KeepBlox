@@ -17,7 +17,7 @@ return {
 		breaks = "an owner whose beat stops landing stops vouching for it at once, however recently it wrote",
 	},
 	{
-		file = "src/Session.luau",
+		file = "src/Write.luau",
 		from = "\tsession.lastWrite = clock.now()\n",
 		to = "",
 		breaks = "a session's own write starts the spacing",

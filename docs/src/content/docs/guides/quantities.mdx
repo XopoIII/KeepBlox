@@ -1,0 +1,116 @@
+---
+title: Limited items
+description: Sell a limited stock from every server without overselling, with parts, holds and an idempotent take.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+A quantity is a stock of units that many servers sell from at once. It is not a profile: the stock
+lives in its own data store, beside the profiles, so a ProfileStore server never sees it.
+
+Declare it when the store opens:
+
+```lua
+local store = KeepBlox.store("Profiles", {
+	template = { coins = 0 },
+	quantities = {
+		Tickets = { parts = 2, mode = "Final", stock = 100 },
+		Pot = { parts = 1, mode = "Open" },
+	},
+})
+```
+
+| Declaration | Meaning |
+|---|---|
+| `parts` | 1 to 64. The stock is split over this many keys, so this many servers can sell at once. |
+| `mode` | `"Final"`: a fixed stock that never refills. `"Open"`: a pot that `deposit` adds to. |
+| `stock` | Final only, and required. The whole stock, split evenly over the parts (the first parts take the remainder). |
+| `closed` | `true` refuses `open` and `take` in this build. A restock is a new name. |
+
+## Open
+
+```lua
+local tickets = store:quantity("Tickets")
+assert(tickets:open())
+```
+
+`open()` creates the parts once. Calling it again changes nothing. A Final quantity starts with its
+stock split over the parts; an Open quantity starts empty.
+
+## Take
+
+```lua
+local result = tickets:take(1, { id = "buy:" .. purchaseId })
+if not result.ok then
+	warn(`not sold: {result.reason}`)
+end
+```
+
+`take(count, options?)` draws `count` units from **one** part. Declare enough parts that each holds the
+largest take the game allows: a take larger than every part's free units answers `"short"`, even when
+the whole stock has room.
+
+`options.id` makes the take idempotent: the same id applies once, even when a retry lands late. An ok
+result says `applied = true` when this call sold the units and `applied = false` when that id was
+already stored.
+
+| Reason | When |
+|---|---|
+| `"short"` | No part has enough free units now. |
+| `"closed"` | The quantity was closed, or the declaration has `closed = true`. |
+| `"missing"` | `open()` was never called. |
+| `"failed"` | A data store call failed. |
+
+## Holds
+
+```lua
+local ok, hold = tickets:hold(1, 300) -- keep one unit for five minutes
+if ok then
+	-- charge the buyer, then:
+	tickets:confirm(hold)
+	-- or give it back:
+	-- tickets:release(hold)
+end
+```
+
+`hold(count, seconds)` takes units out of free stock and keeps them for a buyer. `confirm(hold)` turns
+the hold into a sale; `release(hold)` returns the units to free stock. A hold that runs out is returned
+to free stock by the next take or by `total()`, which reports it as free rather than held.
+
+## Deposit
+
+```lua
+local ok = tickets:deposit(50) -- an Open quantity only
+```
+
+`deposit(count)` adds units to an Open quantity. A Final quantity refuses it.
+
+## Close
+
+```lua
+tickets:close()
+```
+
+`close()` marks every part closed. Further takes answer `"closed"`. A closed quantity is not restocked;
+declare a new name for a new run.
+
+## Total
+
+```lua
+local total = tickets:total()
+print(total.sold, total.free, total.held)
+```
+
+`total()` reads every part and sums `sold`, `free` (expired holds included) and `held`.
+
+## Storage and rollouts
+
+The parts live in the data store `"<store>__quantity_<name>"`, under keys `part:1`, `part:2`, and so
+on. They are outside the profile record, so a ProfileStore server cannot drop or corrupt them. Every
+change is one `UpdateAsync` on one part, so a failed or late call cannot apply twice.
+
+<Aside type="caution">
+A take draws from one part. With `parts = 2` and `stock = 100`, a `take(60)` can answer `"short"` while
+another part still has units. Split the stock so each part holds at least the largest take the game
+offers, or call `take` in smaller counts.
+</Aside>
