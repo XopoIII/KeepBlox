@@ -11,14 +11,14 @@
 --- server's data store budget is spent, so loads and releases are not starved. On shutdown every
 --- session is released in parallel within the deadline.
 const Boards = require("./Boards")
-const Codec = require("./Codec")
 const Config = require("./Config")
 const Edit = require("./Edit")
-const Import = require("./Import")
+const Features = require("./Features")
 const Migrate = require("./Migrate")
 const Open = require("./Open")
 const Opening = require("./Opening")
 const Profile = require("./Profile")
+const Quantity = require("./Quantity")
 const Receipts = require("./Receipts")
 const Record = require("./Record")
 const Report = require("./Report")
@@ -27,93 +27,21 @@ const Send = require("./Send")
 const Services = require("./Services")
 const Session = require("./Session")
 const Signal = require("./Signal")
+const StoreTypes = require("./StoreTypes")
 const Studio = require("./Studio")
 const Trade = require("./Trade")
+const Tx = require("./Tx")
 const Upkeep = require("./Upkeep")
 const Validate = require("./Validate")
 const Versions = require("./Versions")
-
-export type Options = {
-	--> The data a new profile starts with. Give this or `schema`, not both.
-	template: { [any]: any }?,
-	--> The shape of the data (see Schema). New profiles start from its defaults.
-	schema: Schema.Node?,
-	--> The schema version the data is at now; default: the highest migration.
-	version: number?,
-	--> Migrations `[n]`, each taking the data from version n - 1 to n (see Migrate): a function, or
-	--> `{ up, down }`.
-	migrations: { read [number]: Migrate.Migration }?,
-	--> The version data is stored at; default: `version`. Below it, the release can be rolled back: the
-	--> data is stored turned down to this version, which the release before reads (see Migrate).
-	writeVersion: number?,
-	--> The engine services; the real ones by default. Tests pass fakes.
-	services: Services.Services?,
-	--> Overrides for `Config.DEFAULT`.
-	config: Config.Overrides?,
-	--> Keep profiles in memory, never in a live data store: `true`, or the name of a scratch set. In
-	--> Studio without API access, or in a place never published, this happens on its own (see Studio).
-	mock: (boolean | string)?,
-	--> Fill keys the stored data lacks from the template, deeply, on every load. Default true.
-	reconcile: boolean?,
-	--> What Studio play tests do with data (live servers ignore it):
-	--> - "live" (default): the real store when API access is on, memory when it is off;
-	--> - "memory": always memory, nothing live is read or written;
-	--> - "copy": each profile starts as a copy of its live data (read once, never written), then lives in
-	-->   memory. For testing against real profiles without touching them.
-	studio: ("live" | "memory" | "copy")?,
-	--> Where a key's data comes from on its first load, when moving from another library (see Import
-	--> and `KeepBlox.importers`).
-	import: Import.Importer?,
-	--> Leaderboards: a number read from each profile's data, mirrored to an ordered data store and read
-	--> back with `store:leaderboard` (see Boards).
-	leaderboards: { [string]: Boards.Board }?,
-	leaderboardOptions: Boards.Options?,
-	--> Store profiles over `above` bytes compressed (see Codec). Off by default: ProfileStore cannot
-	--> read a compressed profile.
-	compress: Codec.Options?,
-}
-
-export type LoadOptions = Open.LoadOptions
-export type LoadResult<T = any> = Open.LoadResult<T>
-export type LoadFailure = Open.Failure
-
---> `T` is the shape of the profiles' data: `Store` alone is a store of `any`.
-export type Store<T = any> = {
-	name: string,
-	--> Fires `(key, message, kind)` for every problem worth logging: failed calls, refused data, quarantine.
-	--> `kind` is one word of a fixed list, never a key or an id (see Report); a listener may take two.
-	onError: Signal.Signal<string, string, Report.ErrorKind>,
-	load: (self: Store<T>, key: string, options: LoadOptions?) -> LoadResult<T>,
-	--> The open profiles, by key.
-	profiles: (self: Store<T>) -> { [string]: Profile.Profile<T> },
-	--> Queues an offline message for `key`, open or not (see Send).
-	message: (self: Store<T>, key: string, message: { [any]: any }) -> Send.Result,
-	--> Past versions of a key, newest last unless asked otherwise (see Versions).
-	versions: (self: Store<T>, key: string, query: Versions.Query?) -> { Versions.Version },
-	--> The data a key held at a version, or nil.
-	readVersion: (self: Store<T>, key: string, version: string) -> any,
-	--> Makes a version's data current. Refuses while any server holds the key.
-	restore: (self: Store<T>, key: string, version: string) -> Versions.Restored,
-	--> A ProcessReceipt callback for this store, answering with a decision's name (see Receipts).
-	receipts: (self: Store<T>, options: Receipts.Options) -> (receipt: Receipts.Receipt) -> Receipts.Decision,
-	--> Edits a key, open here or nobody's, without kicking anyone (see Edit). "inUse" when a live server
-	--> holds it: send a message instead.
-	edit: (self: Store<T>, key: string, edit: (data: T) -> (), options: Edit.Options?) -> Edit.Result,
-	--> Releases every open profile in parallel, as a server shutdown does, and refuses new loads.
-	--> Yields until done or `shutdownDeadline` passes. For tests, and for closing a store early.
-	close: (self: Store<T>) -> (),
-	--> One change to two profiles open on this server, landing in both or neither (see Trade).
-	trade: (self: Store<T>, keyA: string, keyB: string, change: (dataA: T, dataB: T) -> ()) -> Trade.Result,
-	--> The top of a leaderboard, `{key, value}` entries, highest first unless asked otherwise.
-	leaderboard: (self: Store<T>, name: string, query: Boards.Query?) -> { Boards.Entry },
-	--> The entry nearest above `value` on a leaderboard (the lowest value higher than it), or nil.
-	leaderboardAbove: (self: Store<T>, name: string, value: number, query: Boards.Query?) -> Boards.Entry?,
-	--> The current period of a leaderboard with a period, by this server's clock; nil without one.
-	leaderboardPeriod: (self: Store<T>, name: string) -> number?,
-}
+export type Options = StoreTypes.Options
+export type LoadOptions = StoreTypes.LoadOptions
+export type LoadResult<T = any> = StoreTypes.LoadResult<T>
+export type LoadFailure = StoreTypes.LoadFailure
+export type RestoreOptions = StoreTypes.RestoreOptions
+export type Store<T = any> = StoreTypes.Store<T>
 
 const Store = {}
-
 function Store.new(name: string, options: Options): Store
 	assert(type(name) == "string" and #name > 0, "KeepBlox: a store needs a name")
 	assert(type(options) == "table", "KeepBlox: a store needs options")
@@ -147,7 +75,6 @@ function Store.new(name: string, options: Options): Store
 	const opening: { [string]: Opening.Opening } = {}
 	const ended: { [string]: number } = {}
 	local closing = false
-
 	const base: Session.Context = {
 		storeName = name,
 		services = services,
@@ -211,6 +138,7 @@ function Store.new(name: string, options: Options): Store
 		template = template,
 		storedTemplate = storedTemplate,
 		reconcile = options.reconcile ~= false,
+		idempotency = Features.idempotency(Features.check(options.features)),
 		plan = plan,
 		config = config,
 		base = base,
@@ -233,6 +161,7 @@ function Store.new(name: string, options: Options): Store
 			return beating.ok
 		end,
 	}
+	const quantities: { [string]: Quantity.Quantity } = {}
 
 	return {
 		name = name,
@@ -249,8 +178,13 @@ function Store.new(name: string, options: Options): Store
 		readVersion = function(_: Store, key: string, version: string): any
 			return Versions.read(base, key, version)
 		end,
-		restore = function(_: Store, key: string, version: string): Versions.Restored
-			return Versions.restore(base, key, version)
+		restore = function(
+			_: Store,
+			key: string,
+			version: string,
+			restoreOptions: Versions.RestoreOptions?
+		): Versions.Restored
+			return Versions.restore(base, key, version, restoreOptions)
 		end,
 		receipts = function(_: Store, receiptOptions: Receipts.Options): (Receipts.Receipt) -> Receipts.Decision
 			return Receipts.handler(internals, receiptOptions)
@@ -258,8 +192,32 @@ function Store.new(name: string, options: Options): Store
 		close = function(_: Store)
 			closeAll()
 		end,
-		trade = function(_: Store, keyA: string, keyB: string, change: (dataA: any, dataB: any) -> ()): Trade.Result
-			return Trade.run(name, sessions, keyA, keyB, change)
+		trade = function(
+			_: Store,
+			keyA: string,
+			keyB: string,
+			change: (dataA: any, dataB: any) -> (),
+			tradeOptions: Trade.Options?
+		): Trade.Result
+			return Trade.run(name, sessions, keyA, keyB, change, tradeOptions)
+		end,
+		tx = function(_: Store, keys: { string }, change: (...any) -> (), txOptions: Trade.Options?): Trade.Result
+			return Tx.run(name, sessions, keys, change, txOptions)
+		end,
+		quantity = function(_: Store, quantityName: string): Quantity.Quantity
+			const declaration = options.quantities and options.quantities[quantityName]
+			assert(declaration, `KeepBlox: this store has no quantity "{quantityName}"`)
+			const cached = quantities[quantityName]
+			if cached then
+				return cached
+			end
+			const made = Quantity.new(name, quantityName, declaration, function()
+				return base.services
+			end, function()
+				return base.config
+			end)
+			quantities[quantityName] = made
+			return made
 		end,
 		leaderboard = function(_: Store, boardName: string, query: Boards.Query?): { Boards.Entry }
 			assert(boards, "KeepBlox: this store has no leaderboards")

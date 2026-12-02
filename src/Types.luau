@@ -70,6 +70,8 @@ export type Session = {
 	receipts: { string },
 	--> The receipt ids the store is known to hold.
 	storedReceipts: { [string]: boolean },
+	--> The idempotent edit ids the stored record is known to hold (see Edit).
+	storedOnce: { [string]: boolean },
 	--> The hand-over subscription, set up before the claim; `done` once the session ended.
 	listener: { session: Session?, connection: Services.Connection?, done: boolean },
 	--> A manual save waiting in the lane that has not taken its snapshot yet. Later calls join it:

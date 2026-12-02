@@ -4,7 +4,7 @@
 --- bundle: the library as `KeepBlox`, the vendored `ProfileStore`, the check under `Live`, and a
 --- `Log` StringValue. Then start Play and run `Start.luau`'s lines on the server. Remove the folder
 --- afterwards, before the place is saved or published.
-assert(game.GameId == 10767242853, "the live check runs only in the test experience (roblox.env.example)")
+assert(game.GameId == 10765403883, "the live check runs only in the test experience (roblox.env.example)")
 const HttpService = game:GetService("HttpService")
 const ServerStorage = game:GetService("ServerStorage")
 

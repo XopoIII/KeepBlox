@@ -7,6 +7,7 @@
 --- holds the key, so it never races a live session. Kick the player first.
 const Call = require("./Call")
 const Codec = require("./Codec")
+const Losses = require("./Losses")
 const Migrate = require("./Migrate")
 const Record = require("./Record")
 const Session = require("./Session")
@@ -30,11 +31,19 @@ export type Query = {
 --> `purchasesSince`: the purchase ids granted after `version`, oldest first. The restored data is from
 --> before them, and they stay granted (a restore never replays a purchase), so the game must make them
 --> good. Only ids still in the kept history (see Receipts) are known.
+--> `losses`: present only when `RestoreOptions.reportLosses` asks for it; the top-level fields the
+--> restore removed or changed, and the purchase ids it took back.
 --> `noVersion`: the key has no such version now. A version is overwritten by later writes in its UTC
 --> hour, and an id that is not well formed names none (both seen live).
 export type Restored =
-	{ ok: true, purchasesSince: { string } }
+	{ ok: true, purchasesSince: { string }, losses: Losses.Losses? }
 	| { ok: false, reason: "inUse" | "notAProfile" | "noVersion" | "failed" }
+
+export type RestoreOptions = {
+	--> Compare the current data with the restored data, and name the top-level fields it removed or
+	--> changed. Off by default: a large profile is walked in full.
+	reportLosses: boolean?,
+}
 
 const DEFAULT_LIMIT = 100
 
@@ -100,7 +109,7 @@ end
 --> and receipts) stays as it is now. The record notes the restore (`restored = { from, at }`), and the
 --> result names the purchases it rolled back (a rollback is an audited new version, as in Rebound,
 --> IEEE S&P 2026).
-function Versions.restore(context: Session.Context, key: string, version: string): Restored
+function Versions.restore(context: Session.Context, key: string, version: string, options: RestoreOptions?): Restored
 	const status, old = fetch(context, key, version)
 	if status ~= "found" then
 		return { ok = false, reason = status } :: Restored
@@ -108,12 +117,18 @@ function Versions.restore(context: Session.Context, key: string, version: string
 		return { ok = false, reason = "notAProfile" }
 	end
 	const clock = context.services.clock
-	local outcome: Restored = { ok = false, reason = "failed" } :: Restored
+	const reportLosses = options ~= nil and options.reportLosses == true
+	const restoredData = if reportLosses then Record.copy(old.Data) else nil
+	local beforeData: any = nil
+	local outcome: Restored? = nil
 	const ok = Call.update(clock, context.config.callTimeout, context.dataStore, key, function(value: any): any
 		const kind = Record.classify(value)
 		if kind == "foreign" then
 			outcome = { ok = false, reason = "notAProfile" } :: Restored
 			return nil
+		end
+		if reportLosses and kind == "profile" then
+			beforeData = Record.copy(value.Data)
 		end
 		const record = if kind == "profile"
 			then value
@@ -142,6 +157,12 @@ function Versions.restore(context: Session.Context, key: string, version: string
 	end)
 	if not ok then
 		return { ok = false, reason = "failed" }
+	end
+	if outcome == nil then
+		return { ok = false, reason = "failed" }
+	end
+	if reportLosses and outcome.ok then
+		outcome.losses = Losses.between(beforeData, restoredData, outcome.purchasesSince)
 	end
 	return outcome
 end

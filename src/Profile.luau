@@ -15,6 +15,9 @@ const Signal = require("./Signal")
 
 export type EndReason = "released" | "handedOver" | "lost" | "shutdown"
 
+--> What one write did (see Write): "stored" and "handOver" mean the store holds the data.
+export type SaveOutcome = "stored" | "refused" | "failed" | "lost" | "handOver"
+
 --> `T` is the shape of the data: `Profile` alone is a profile of `any`, as it always was, and a game
 --> that types its data writes `Profile<PlayerData>`.
 export type Profile<T = any> = {
@@ -38,6 +41,10 @@ export type Profile<T = any> = {
 	onSaving: Signal.Signal<boolean, EndReason?>,
 	--> Fires with a copy of the stored data after every successful save.
 	onSaved: Signal.Signal<T>,
+	--> Fires after every save attempt, successful or not: whether the store holds the data, what the
+	--> write did, and whether this was the release's final save. A renewal fires it too. Unlike
+	--> `onSaved`, a refused or failed write fires it with false.
+	onSaveAnswered: Signal.Signal<boolean, SaveOutcome, boolean>,
 	--> Fires once, when the session ends. `Data` is frozen by then.
 	onEnded: Signal.Signal<EndReason>,
 	isActive: (self: Profile<T>) -> boolean,
@@ -92,6 +99,7 @@ function Profile.new(
 		lastSavedAt = lastSavedAt,
 		onSaving = Signal.new(spawn),
 		onSaved = Signal.new(spawn),
+		onSaveAnswered = Signal.new(spawn),
 		onEnded = Signal.new(spawn),
 		isActive = function(_: Profile): boolean
 			return backing.isActive()

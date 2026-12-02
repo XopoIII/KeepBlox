@@ -29,6 +29,8 @@
 const KEEP = 100
 --> Seconds two servers' wall clocks may disagree by, as far as forgetting an id goes.
 const SKEW = 600
+--> Seconds an idempotent edit's id is remembered while the list has room (30 days).
+const KEEP_SECONDS = 30 * 24 * 60 * 60
 
 export type Entry = { any } -- {id, at}
 
@@ -37,6 +39,7 @@ local counter = 0
 const Once = {}
 
 Once.KEEP = KEEP
+Once.KEEP_SECONDS = KEEP_SECONDS
 Once.SKEW = SKEW
 
 --> A number above every number this server has handed out before.

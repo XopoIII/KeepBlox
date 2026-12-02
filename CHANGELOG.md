@@ -3,6 +3,38 @@
 Every release is listed here, newest first. The format follows Keep a Changelog, and versions follow
 semantic versioning.
 
+## 0.11.0 - 2026-12-02
+
+A features release. The record format is unchanged unless `features.idempotency` is on, so a rollout
+shared with ProfileStore remains safe with it off.
+
+### Added
+
+- **Loss reports.** `store:edit` and `store:restore` take `reportLosses = true` and name the top-level
+  fields a change removed or replaced; a restore also repeats the purchase ids it took back in
+  `losses.receipts`.
+- **Save outcomes.** `profile.onSaveAnswered` fires after every save attempt with `stored`, the write's
+  outcome (`"stored"`, `"refused"`, `"failed"`, `"lost"` or `"handOver"`) and whether it was the
+  release's final save. `onSaved` remains the success-only signal.
+- **Idempotent edits.** A store opened with `features = { idempotency = true }` accepts
+  `store:edit(key, fn, { id = ... })`. The id is checked and stored in the session's own write lane, so
+  a retry applies once, including two calls with one id at the same time. An ok result carries
+  `applied`; a failed save puts the data back and leaves the id unrecorded.
+- **Multi-key transactions.** `store:tx(keys, change)` moves several profiles together, all or none,
+  with the same journal and recovery as `store:trade`. Lanes are taken in key order, so overlapping
+  transactions never wait on each other forever.
+- **Named transactions.** `store:tx` and `store:trade` take `{ id = ... }`; a retry that finds the
+  transaction already committed answers `{ ok = true, applied = false }` without touching a profile.
+- **Limited items.** `quantities` declares a stock split over parts, sold from every server without
+  overselling. `store:quantity` gives `open`, `take`, `hold`, `confirm`, `release`, `deposit`, `close`
+  and `total`; a take can be named so a retry sells once. The stock lives in
+  `"<store>__quantity_<name>"`, outside the profile record.
+
+### Changed
+
+- `Store` types moved to `src/StoreTypes.luau`, the two-key trade became a wrapper over `src/Tx.luau`,
+  and quantities split into `src/Quantity.luau` with `src/QuantityParts/`. No public name changed.
+
 ## 0.10.4 - 2026-12-02
 
 A correctness release. The lock, the record and its on-disk format are those of 0.10.3, so a rollout

@@ -26,6 +26,7 @@ const sidebar = [
 			'guides/shared-documents',
 			'guides/scheduled-jobs',
 			'guides/tallies',
+			'guides/quantities',
 			'guides/leaderboards',
 			'guides/versions-and-rollback',
 			'guides/large-profiles',

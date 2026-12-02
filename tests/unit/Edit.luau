@@ -143,6 +143,51 @@ Spec.test("Edit: a failed edit leaves the tables the game holds in place", funct
 	Spec.equal(stored(world, "u_1").Data.inv.sword, 7, "a write through the game's table is saved")
 end)
 
+Spec.test("Edit: reportLosses names a field the edit removed", function()
+	const world, store = setup()
+	Sim.run(world.scheduler, "A", function()
+		assert(store:edit("u_1", grant(5)).ok, "first edit")
+		Spec.equal(
+			store:edit("u_1", function(data: any)
+				data.coins = nil
+			end, { reportLosses = true }),
+			{
+				ok = true,
+				data = {},
+				losses = { fields = { "coins" } },
+			}
+		)
+	end, 120)
+	Spec.equal(stored(world, "u_1").Data, {})
+end)
+
+Spec.test("Edit: reportLosses names a field whose value changed, but not a field it added", function()
+	const world, store = setup()
+	Sim.run(world.scheduler, "A", function()
+		assert(store:edit("u_1", grant(5)).ok, "first edit")
+		Spec.equal(
+			store:edit("u_1", function(data: any)
+				data.coins = 9
+			end, { reportLosses = true }),
+			{
+				ok = true,
+				data = { coins = 9 },
+				losses = { fields = { "coins" } },
+			}
+		)
+		Spec.equal(
+			store:edit("u_1", function(data: any)
+				data.pet = "cat"
+			end, { reportLosses = true }),
+			{
+				ok = true,
+				data = { coins = 9, pet = "cat" },
+				losses = { fields = {} },
+			}
+		)
+	end, 120)
+end)
+
 Spec.test("Edit: an edit that cannot be stored is refused with its path; the offline key is unchanged", function()
 	const world, store = setup()
 	local outcome: any = nil

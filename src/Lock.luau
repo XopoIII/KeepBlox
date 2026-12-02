@@ -226,6 +226,12 @@ function Lock.save(
 	if payload.receipts ~= nil then
 		Record.ours(meta).receipts = payload.receipts
 	end
+	if payload.once ~= nil then
+		const ours = Record.ours(meta)
+		if not Once.seen(ours.once, payload.once.id) then
+			ours.once = Once.note(ours.once, payload.once.id, payload.once.at, os.time(), Once.KEEP_SECONDS)
+		end
+	end
 	if payload.schemaVersion ~= nil then
 		Record.ours(meta).schemaVersion = payload.schemaVersion
 	end

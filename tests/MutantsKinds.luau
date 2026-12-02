@@ -11,22 +11,22 @@ const function swap(file: string, text: string, kind: string, other: string, bre
 end
 
 return {
-	swap("src/Session.luau", "context.report(session.key, note, ", "repair", "refused", "a repair is a repair's"),
+	swap("src/Write.luau", "context.report(session.key, note, ", "repair", "refused", "a repair is a repair's"),
 	swap(
-		"src/Session.luau",
+		"src/Write.luau",
 		"\n\t\t\tcontext.report(session.key, `not saved: {problem}`, ",
 		"refused",
 		"save",
 		"data the checks refuse is refused"
 	),
 	swap(
-		"src/Session.luau",
+		"src/Write.luau",
 		"\t\t\t\tcontext.report(session.key, `not saved: {problem}`, ",
 		"refused",
 		"save",
 		"data too large to store compressed is refused"
 	),
-	swap("src/Session.luau", "`save failed: {err}`, ", "save", "load", "a failed write is a save's"),
+	swap("src/Write.luau", "`save failed: {err}`, ", "save", "load", "a failed write is a save's"),
 	swap(
 		"src/Enter.luau",
 		"a write failed after its caller was cancelled: {problem}`, ",

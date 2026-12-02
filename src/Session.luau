@@ -46,6 +46,13 @@ const function recorded(context: Context, session: Session, outcome: Write.Resul
 	end
 end
 
+-- Tells the game what one write did; `final` marks the release's save.
+const function answered(session: Session, outcome: Write.Result, final: boolean): boolean
+	const stored = outcome == "stored" or outcome == "handOver"
+	session.profile.onSaveAnswered:fire(stored, outcome, final)
+	return stored
+end
+
 --> Saves now (renewing the lease). Returns whether the store holds the data as of this call. An
 --> `automatic` save (a renewal) may leave changed data for later, to keep a large profile inside the
 --> key's write throughput.
@@ -54,8 +61,9 @@ function Session.save(context: Context, session: Session, automatic: boolean?): 
 		return false
 	end
 	if automatic == true then
-		const outcome = session.serial:run(Write.run, context, session, false, true)
+		const outcome = session.serial:run(Write.run, context, session, false, true, nil)
 		recorded(context, session, outcome)
+		answered(session, outcome, false)
 		return outcome == "stored"
 	end
 	const joined = session.pending
@@ -72,9 +80,12 @@ function Session.save(context: Context, session: Session, automatic: boolean?): 
 		if session.pending == pending then
 			session.pending = nil
 		end
-		const ok, outcome = pcall(Write.run, context, session, false, false)
+		const ok, outcome = pcall(Write.run, context, session, false, false, nil)
 		if ok then
 			recorded(context, session, outcome)
+			answered(session, outcome, false)
+		else
+			answered(session, "failed", false)
 		end
 		pending.done = true
 		pending.stored = ok and (outcome == "stored" or outcome == "handOver")
@@ -88,6 +99,55 @@ function Session.save(context: Context, session: Session, automatic: boolean?): 
 			error(outcome, 0)
 		end
 		return pending.stored
+	end)
+end
+
+-- A problem an idempotent edit's own function found; `reason` is "error", "refused" or "failed".
+export type EditProblem = { reason: "error" | "refused" | "failed", message: string? }
+
+--> Runs `apply` and saves it, once per `id`, inside the session's lane. `undo` puts the data back when
+--> `apply` refuses or the save does not land. Returns whether it is stored, whether `apply` ran now,
+--> and the problem when it did not.
+function Session.editOnce(
+	context: Context,
+	session: Session,
+	id: string,
+	at: number,
+	apply: () -> EditProblem?,
+	undo: () -> ()
+): (boolean, boolean, EditProblem?)
+	if not session.active then
+		return false, false, { reason = "failed", message = "the session has ended" }
+	end
+	return session.serial:run(function(): (boolean, boolean, EditProblem?)
+		if not session.active then
+			return false, false, { reason = "failed", message = "the session has ended" }
+		end
+		if session.storedOnce[id] then
+			return true, false, nil
+		end
+		const problem = apply()
+		if problem ~= nil then
+			undo()
+			return false, false, problem
+		end
+		const ok, outcome = pcall(Write.run, context, session, false, false, { id = id, at = at })
+		if not ok then
+			if session.active then
+				undo()
+			end
+			error(outcome, 0)
+		end
+		recorded(context, session, outcome)
+		answered(session, outcome, false)
+		if outcome == "stored" or outcome == "handOver" then
+			session.storedOnce[id] = true
+			return true, true, nil
+		end
+		if session.active then
+			undo()
+		end
+		return false, true, { reason = "failed", message = "the save was not stored" }
 	end)
 end
 
@@ -106,7 +166,8 @@ function Session.release(context: Context, session: Session, reason: Profile.End
 	end
 	local delay = config.backoffMin
 	while session.active do
-		const outcome = session.serial:run(Write.run, context, session, true, false)
+		const outcome = session.serial:run(Write.run, context, session, true, false, nil)
+		answered(session, outcome, true)
 		if outcome == "lost" then
 			Session.finish(context, session, "lost")
 			return

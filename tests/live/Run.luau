@@ -4,6 +4,7 @@
 const Conformance = require("./Conformance")
 const Env = require("./Env")
 const Features = require("./Features")
+const NewFeatures = require("./NewFeatures")
 const Scenarios = require("./Scenarios")
 const Stress = require("./Stress")
 
@@ -33,6 +34,8 @@ const function steps(modules: Modules, which: string): { Step }
 		{ name = "versions", run = Features.versions },
 		{ name = "migrations", run = Features.migrations },
 		{ name = "trade", run = Features.trade },
+		{ name = "tx", run = NewFeatures.tx },
+		{ name = "quantity", run = NewFeatures.quantity },
 		{ name = "compress", run = Features.compress },
 		{
 			name = "profilestore",

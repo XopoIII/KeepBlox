@@ -34,7 +34,13 @@ const Write = {}
 
 --> One write, inside the session's serial lane. `automatic` (a renewal) may leave changed data for
 --> later, to keep a large profile inside the key's write throughput.
-function Write.run(context: Context, session: Session, release: boolean, automatic: boolean): Result
+function Write.run(
+	context: Context,
+	session: Session,
+	release: boolean,
+	automatic: boolean,
+	once: { id: string, at: number }?
+): Result
 	if not session.active then
 		return "refused"
 	end
@@ -140,14 +146,15 @@ function Write.run(context: Context, session: Session, release: boolean, automat
 			changed = encoded.text == nil or encoded.text ~= session.storedText
 			fellBack, usedGood = true, good
 		end
-	elseif changed or next(consumed) ~= nil or newReceipt then
+	elseif changed or next(consumed) ~= nil or newReceipt or once ~= nil then
 		if not repairing then
 			session.lastProblem = nil
 		end
 		-- A large profile writes less often, to stay inside the key's write throughput. Processed
-		-- messages do not wait: their removal must be written with their effect.
+		-- messages do not wait: their removal must be written with their effect. An idempotent edit's
+		-- id is written too, even when the edit left the data as it was.
 		const spacing = encoded.size * 60 / context.config.writeBytesPerMinute
-		const urgent = next(consumed) ~= nil or newReceipt or session.clearJournal
+		const urgent = next(consumed) ~= nil or newReceipt or once ~= nil or session.clearJournal
 		if not automatic or urgent or clock.now() - session.lastDataWrite >= spacing then
 			data, problem = Codec.pack(context.services.codec, context.compress, storable, encoded)
 			if problem and problem ~= session.lastProblem then
@@ -164,6 +171,7 @@ function Write.run(context: Context, session: Session, release: boolean, automat
 		owed = if release then session.owed else nil,
 		consumed = if data ~= nil then consumed else nil,
 		receipts = if data ~= nil then receipts else nil,
+		once = if data ~= nil then once else nil,
 		schemaVersion = if data ~= nil then plan.write else nil,
 		memory = context.beating ~= nil and context.beating(),
 		snap = session.snapSeq,

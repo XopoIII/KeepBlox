@@ -17,8 +17,8 @@ return {
 	},
 	{
 		file = "src/Lease.luau",
-		from = "x = replace(entry.x, taken.edits),",
-		to = "x = entry.x,",
+		from = "\t\t\tadd(edits, taken.edits)\n",
+		to = "\t\t\tadd(edits, {})\n",
 		breaks = "a large profile's edits reach the beat",
 	},
 	{

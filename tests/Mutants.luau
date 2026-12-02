@@ -109,8 +109,8 @@ const MUTANTS: { Mutant } = {
 	},
 	{
 		file = "src/Session.luau",
-		from = 'if result.kind == "lost" then',
-		to = 'if result.kind == "never" then',
+		from = 'const function recorded(context: Context, session: Session, outcome: Write.Result)\n\tif outcome == "lost" then',
+		to = 'const function recorded(context: Context, session: Session, outcome: Write.Result)\n\tif outcome == "never" then',
 		breaks = "a session that lost the key freezes (guarantee 6)",
 	},
 	{
@@ -132,13 +132,13 @@ const MUTANTS: { Mutant } = {
 		breaks = "a restored version is migrated from its own schema version",
 	},
 	{
-		file = "src/Session.luau",
+		file = "src/Write.luau",
 		from = "schemaVersion = if data ~= nil then plan.write else nil,",
 		to = "schemaVersion = if data ~= nil then plan.version else nil,",
 		breaks = "a save stores the version its data is at (a release can be rolled back)",
 	},
 	{
-		file = "src/Session.luau",
+		file = "src/Write.luau",
 		from = "storable, turned = Migrate.store(plan, Record.copy(snapshot))",
 		to = "storable, turned = snapshot, nil",
 		breaks = "a release that can be rolled back stores its data turned down",
@@ -150,7 +150,7 @@ const MUTANTS: { Mutant } = {
 		breaks = "a snapshot is at the version this server stores",
 	},
 	{
-		file = "src/Trade.luau",
+		file = "src/Tx.luau",
 		from = "schemaVersion = if data ~= nil then context.plan.write else nil,",
 		to = "schemaVersion = nil,",
 		breaks = "a trade stores the version its data is at (no migration runs twice)",
@@ -186,7 +186,7 @@ const MUTANTS: { Mutant } = {
 		breaks = "a large value's text keeps every part (its text decides whether it is written)",
 	},
 	{
-		file = "src/Session.luau",
+		file = "src/Write.luau",
 		from = "\telseif encoded == nil then\n\t\t-- One bad value must not cost",
 		to = "\telseif false then\n\t\t-- One bad value must not cost",
 		breaks = "one bad value does not cost the play around it (poison)",
@@ -286,6 +286,7 @@ for _, more in
 		require("./MutantsTally"), -- a tally's batches, counted once and summed by every server (0.9.0)
 		require("./MutantsSpacing"), -- the spacing between a session's writes to its key (0.9.3)
 		require("./MutantsReleaseLanded"), -- a release whose earlier try landed unanswered (0.9.6)
+		require("./MutantsNewFeatures"), -- losses, save answers, named edits, transactions and quantities
 	} :: { { Mutant } }
 do
 	for _, mutant in more do

@@ -26,8 +26,10 @@
 ---     end)
 const Config = require("@self/Config")
 const Importers = require("@self/Importers")
+const LossesModule = require("@self/Losses")
 const Migrate = require("@self/Migrate")
 const Profile = require("@self/Profile")
+const Quantity = require("@self/Quantity")
 const Receipts = require("@self/Receipts")
 const Record = require("@self/Record")
 const Report = require("@self/Report")
@@ -54,14 +56,27 @@ export type Tally = Tally.Tally
 --> What `KeepBlox.tally` takes, and what its `read` answers.
 export type TallyOptions = Tally.Options
 export type TallyResult = Tally.Result
+--> A limited stock, its declaration, and what a take, hold or total answers.
+export type Quantity = Quantity.Quantity
+export type QuantityDeclaration = Quantity.Declaration
+export type QuantityFailure = Quantity.Failure
+export type QuantityTotal = Quantity.Total
+export type Took = Quantity.Took
+export type HoldHandle = Quantity.HoldHandle
 export type Profile<T = any> = Profile.Profile<T>
 --> Why a session ended: what `profile.onEnded` fires with.
 export type EndReason = Profile.EndReason
+--> What one save did: the second argument of `profile.onSaveAnswered`.
+export type SaveOutcome = Profile.SaveOutcome
 --> What `store:load` takes.
 export type LoadOptions = Store.LoadOptions
 export type LoadResult<T = any> = Store.LoadResult<T>
 --> Why a load failed: the `reason` of a `LoadResult` that is not ok.
 export type LoadFailure = Store.LoadFailure
+--> What an edit or a restore took away, when `reportLosses` asks for it.
+export type Losses = LossesModule.Losses
+--> What `store:restore` takes.
+export type RestoreOptions = Store.RestoreOptions
 --> What a problem `onError` reports is about: one word of a fixed list, never a key or an id (see Report).
 export type ErrorKind = Report.ErrorKind
 --> A purchase as `MarketplaceService.ProcessReceipt` hands it over, what `store:receipts` and

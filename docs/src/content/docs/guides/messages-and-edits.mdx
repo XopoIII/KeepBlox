@@ -124,12 +124,63 @@ the claim waits, gives up when it returns true.
 
 | Result | Meaning |
 |---|---|
-| `{ ok = true, data = copy }` | Stored. `data` is a copy of what was stored. |
+| `{ ok = true, data = copy, losses? }` | Stored. `data` is a copy of what was stored. |
 | `{ ok = false, reason = "inUse" }` | A live server holds the key. |
 | `{ ok = false, reason = "error", message = text }` | `edit` threw; `message` is the error. |
 | `{ ok = false, reason = "refused", message = text }` | The result cannot be stored; `message` names the path of the bad value. |
 | `{ ok = false, reason = "failed", message = text }` | The save or release did not store the edit. |
 | `{ ok = false, reason = reason }` | The load failed for any other [load failure](/KeepBlox/reference/load-failures/) reason, such as `"timeout"` or `"foreign"`. |
+
+With `{ reportLosses = true }`, an ok result also carries `losses = { fields = { ... } }`: the top-level
+fields the edit removed or changed, compared deeply. A field the edit added is not a loss. The walk is
+off by default because a large profile is compared in full; turn it on for support tools that must show
+what an edit took away.
+
+```lua
+local result = store:edit(`u_{userId}`, function(data)
+	data.coins = 0
+end, { reportLosses = true })
+if result.ok and #result.losses.fields > 0 then
+	warn(`edit changed: {table.concat(result.losses.fields, ", ")}`)
+end
+```
+
+### Idempotent edits
+
+An edit that a tool may retry can carry an `id`. One logical edit with one `id` applies once, even when
+a retry lands late or two calls with the same `id` race:
+
+```lua
+local result = store:edit(`u_{userId}`, function(data)
+	data.coins += 500
+end, { id = "grant:2026-12-02:500" })
+
+if result.ok and result.applied == false then
+	-- The same id already applied; nothing changed now.
+end
+```
+
+An ok result carries `applied`: `true` when this call made the change, `false` when the id was already
+stored. A failed save puts the data back and does not store the id, so a retry applies the edit once.
+
+The store must opt in:
+
+```lua
+local store = KeepBlox.store("Profiles", {
+	template = { coins = 0 },
+	features = { idempotency = true },
+})
+```
+
+The id lives in the profile's record (`MetaData.KeepBlox.once`), written by the same save as the edit.
+Like receipts, the list keeps at most 100 ids. Use one id for one logical edit and do not reuse it for a
+different change.
+
+<Aside type="caution">
+A ProfileStore server does not know `MetaData.KeepBlox.once` and may drop it. Keep `idempotency` off
+during a rollout shared with ProfileStore servers, and turn it on once every server runs KeepBlox with
+it.
+</Aside>
 
 ### Quiet loads
 
