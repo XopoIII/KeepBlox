@@ -31,6 +31,7 @@ game throttles its players' saves. `Env.init` refuses to run anywhere else.
 |---|---|
 | `Scenarios.luau` | round trip, hand-over from a live owner, a race of three, a crash takeover, shutdown |
 | `Features.luau` | messages, receipts, versions and restore, releases that roll back, trades, compression, mixed ProfileStore servers |
+| `NewFeatures.luau` | loss reports, save answers, named edits, three-key transactions and limited stocks |
 | `Conformance.luau` | what the fakes model because it was measured: encoding of odd tables and numbers, version ids and tombstones, message limits, ordered ties. A failure means Roblox changed; fix the fake first |
 | `Stress.luau` | 300 profiles on one player's budget, moves, crashes: never two owners, no loss, every load answers within its deadline |
 | `Cleanup.luau` | removes everything a check left: every live key of every `KB_LiveCheck_*` data store (8 at once, paced by `perMinute` and the server's budget), the runs' ordered stores, and the virtual servers' MemoryStore entries; then lists again and reports what is left, which must be 0. Runs in Edit mode too |
@@ -43,3 +44,9 @@ calls take 0.3-0.6 s each; that is the difference from the simulator.
 
 Stress: see the CHANGELOG. It found that a load could run past `loadTimeout` and that loads polling a
 spent budget starved hand-over saves; both are fixed and proven in `tests/unit/Overload.luau`.
+
+## Results, 2026-12-02
+
+New features, run in a real cloud server on colony test against the real DataStore: 3 of 3 cases
+passed (losses/save answers/named edit, a three-key transaction with reload, and a limited stock with a
+named take and a hold). Mutation adequacy for the same features: 14 of 14 mutants killed.
