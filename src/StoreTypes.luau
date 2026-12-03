@@ -41,6 +41,10 @@ export type Options = {
 	mock: (boolean | string)?,
 	--> Fill keys the stored data lacks from the template, deeply, on every load. Default true.
 	reconcile: boolean?,
+	--> What a save that removes a top-level key or collapses the data does: "warn" (default) reports it
+	--> through `onError` and saves; "block" keeps the last good data and answers the save false; false
+	--> turns the check off. `profile:save(true)` forces a blocked save through (see WipeGuard).
+	wipeGuard: ("warn" | "block" | false)?,
 	--> Opt-in features that write extra metadata into the stored record. Off by default, so a rollout
 	--> shared with ProfileStore servers stays safe: they may drop what they do not know.
 	features: Features.Features?,

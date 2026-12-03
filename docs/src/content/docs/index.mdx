@@ -25,7 +25,7 @@ hero:
 import { Aside, Card, CardGrid } from '@astrojs/starlight/components';
 
 <Aside type="caution" title="New in live games">
-KeepBlox 0.11.0 is proven in the simulator against ProfileStore, five other libraries and a game with no
+KeepBlox 0.12.0 is proven in the simulator against ProfileStore, five other libraries and a game with no
 library, and checked on Roblox's real services in a private test experience, overload included. It runs
 in one live public game (Grabby Pit) since early October 2026. That is one game and a short time: try it
 in a test place first.
@@ -137,6 +137,11 @@ The [quick start](/KeepBlox/getting-started/quick-start/) walks through a comple
 	<Card title="Versions and rollback" icon="open-book">
 		List a key's past versions, read one, and restore it safely. A restore names the purchases it
 		took back, so none is lost quietly. [Versions and rollback](/KeepBlox/guides/versions-and-rollback/).
+	</Card>
+	<Card title="Wipe guard" icon="warning">
+		A save that removes a top-level key or collapses the data is reported; with
+		`wipeGuard = "block"` it is held and the last good data stays.
+		[Store options](/KeepBlox/reference/store/#wipe-guard).
 	</Card>
 	<Card title="Compression" icon="rocket">
 		Profiles over a threshold are stored compressed, so data past the 4 MB limit still saves.

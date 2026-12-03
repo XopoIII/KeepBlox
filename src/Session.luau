@@ -56,7 +56,7 @@ end
 --> Saves now (renewing the lease). Returns whether the store holds the data as of this call. An
 --> `automatic` save (a renewal) may leave changed data for later, to keep a large profile inside the
 --> key's write throughput.
-function Session.save(context: Context, session: Session, automatic: boolean?): boolean
+function Session.save(context: Context, session: Session, automatic: boolean?, force: boolean?): boolean
 	if not session.active then
 		return false
 	end
@@ -80,7 +80,7 @@ function Session.save(context: Context, session: Session, automatic: boolean?): 
 		if session.pending == pending then
 			session.pending = nil
 		end
-		const ok, outcome = pcall(Write.run, context, session, false, false, nil)
+		const ok, outcome = pcall(Write.run, context, session, false, false, nil, force)
 		if ok then
 			recorded(context, session, outcome)
 			answered(session, outcome, false)
@@ -131,7 +131,7 @@ function Session.editOnce(
 			undo()
 			return false, false, problem
 		end
-		const ok, outcome = pcall(Write.run, context, session, false, false, { id = id, at = at })
+		const ok, outcome = pcall(Write.run, context, session, false, false, { id = id, at = at }, true)
 		if not ok then
 			if session.active then
 				undo()

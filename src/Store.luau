@@ -34,6 +34,7 @@ const Tx = require("./Tx")
 const Upkeep = require("./Upkeep")
 const Validate = require("./Validate")
 const Versions = require("./Versions")
+const WipeGuard = require("./WipeGuard")
 export type Options = StoreTypes.Options
 export type LoadOptions = StoreTypes.LoadOptions
 export type LoadResult<T = any> = StoreTypes.LoadResult<T>
@@ -55,6 +56,7 @@ function Store.new(name: string, options: Options): Store
 		"KeepBlox: the template must be storable"
 	)
 	const plan = Migrate.plan(options.schema, options.version, options.migrations, options.writeVersion)
+	const wipeGuard = WipeGuard.policy(options.wipeGuard)
 	const storedTemplate = Migrate.template(plan, template, Record.copy)
 	const config = Config.resolve(options.config)
 	const studio = options.studio or "live"
@@ -82,6 +84,7 @@ function Store.new(name: string, options: Options): Store
 		dataStore = chosen.dataStore,
 		identity = { placeId = services.placeId, jobId = services.jobId, guid = "" },
 		plan = plan,
+		wipeGuard = wipeGuard,
 		report = report,
 		closing = function(): boolean
 			return closing

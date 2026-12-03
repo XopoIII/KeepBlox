@@ -3,6 +3,16 @@
 Every release is listed here, newest first. The format follows Keep a Changelog, and versions follow
 semantic versioning.
 
+## 0.12.0 - 2026-12-03
+
+### Added
+
+- **Wipe guard.** A store opened with `wipeGuard = "block"` holds a save that removes a top-level key
+  or loses over 60% of its stored size; the last good data stays and the save answers `false`.
+  `"warn"` (the default) reports it through `onError` with the new kind `"wipe"` and saves anyway.
+  `profile:save(true)` forces a held save through, and `store:edit` and `store:restore` force it too.
+  The check runs after every save, including renewals and the release.
+
 ## 0.11.0 - 2026-12-02
 
 A features release. The record format is unchanged unless `features.idempotency` is on, so a rollout

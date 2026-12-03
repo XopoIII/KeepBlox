@@ -24,6 +24,7 @@ const Schema = require("./Schema")
 const Snapshots = require("./Snapshots")
 const Types = require("./Types")
 const Validate = require("./Validate")
+const WipeGuard = require("./WipeGuard")
 
 export type Context = Types.Context
 export type Session = Types.Session
@@ -39,7 +40,8 @@ function Write.run(
 	session: Session,
 	release: boolean,
 	automatic: boolean,
-	once: { id: string, at: number }?
+	once: { id: string, at: number }?,
+	force: boolean?
 ): Result
 	if not session.active then
 		return "refused"
@@ -126,6 +128,21 @@ function Write.run(
 			encoded, problem = nil, broken
 		end
 	end
+	-- A save that removed a top-level key, or collapsed in size, may be a game bug rather than a
+	-- player spending everything. The check is shallow on purpose; see WipeGuard.
+	local wipe: string? = nil
+	if encoded and changed and context.wipeGuard ~= false and plan.write == plan.version then
+		wipe = WipeGuard.check(profile.LastSavedData, snapshot, encoded.size, session.storedSize)
+	end
+	if wipe then
+		if session.wipeProblem ~= wipe then
+			session.wipeProblem = wipe
+			context.report(session.key, `a save looks like a wipe: {wipe}`, "wipe")
+		end
+	else
+		session.wipeProblem = nil
+	end
+	const blocked = wipe ~= nil and context.wipeGuard == "block" and force ~= true
 	local data: any = nil
 	local fellBack = false
 	local usedGood: Types.Good? = nil
@@ -146,7 +163,7 @@ function Write.run(
 			changed = encoded.text == nil or encoded.text ~= session.storedText
 			fellBack, usedGood = true, good
 		end
-	elseif changed or next(consumed) ~= nil or newReceipt or once ~= nil then
+	elseif (changed or next(consumed) ~= nil or newReceipt or once ~= nil) and not blocked then
 		if not repairing then
 			session.lastProblem = nil
 		end
@@ -238,8 +255,9 @@ function Write.run(
 		session.good = nil
 	end
 	if release then
-		-- The record's release landed, with the last good data even when this one was refused.
-		return "stored"
+		-- The record's release landed, with the last good data even when this one was refused. A wipe
+		-- held by the guard is not the data the game asked to store, so its answer is false.
+		return if blocked then "refused" else "stored"
 	elseif result.handOver then
 		return "handOver"
 	end

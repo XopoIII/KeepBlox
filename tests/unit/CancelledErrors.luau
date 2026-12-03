@@ -84,7 +84,7 @@ Spec.test("Cancelled errors: a write that throws reaches its caller, those who j
 		const loaded = #rigged.log
 		-- The caller that owns the save hears the error itself; the one that joined it hears `false`.
 		world.scheduler:resume(function()
-			const _, problem = pcall(profile.save, profile)
+			const _, problem = pcall(profile.save, profile, nil)
 			caught = problem
 		end)
 		world.scheduler:resume(function()

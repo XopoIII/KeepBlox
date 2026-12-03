@@ -126,8 +126,8 @@ function Enter.session(
 		isActive = function(): boolean
 			return session.active and not session.releasing
 		end,
-		save = function(): boolean
-			return Session.save(context, session)
+		save = function(force: boolean?): boolean
+			return Session.save(context, session, false, force)
 		end,
 		release = function()
 			-- In a thread the library owns: a caller cancelled between two tries of the final write
@@ -160,6 +160,7 @@ function Enter.session(
 			state.onError:fire(key, `a write failed after its caller was cancelled: {problem}`, "save")
 		end),
 		lastProblem = nil :: string?,
+		wipeProblem = nil :: string?,
 		inbox = Inbox.new(clock, function()
 			session.saveSoon = true
 		end, function(message: string)

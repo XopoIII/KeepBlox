@@ -14,6 +14,7 @@
 --- | `"migration"` | A load found data it cannot use: a newer schema, a migration that threw, or data off the schema |
 --- | `"release"` | A key was not given back, or not let go of, or was freed for the server asking for it |
 --- | `"snapshot"` | A dead server's last heartbeat could not be used or stored, so the stored data is used |
+--- | `"wipe"` | A save removed a top-level key or collapsed the data, and the wipe guard reported it |
 --- | `"quarantine"` | The stored value is not a profile: it was copied aside and left untouched |
 --- | `"leaderboard"` | A leaderboard's read function threw, or its ordered data store was not written |
 --- | `"receipt"` | A purchase has no grant, or its grant threw; it is answered `NotProcessedYet` |
@@ -33,6 +34,7 @@ export type ErrorKind =
 	| "migration"
 	| "release"
 	| "snapshot"
+	| "wipe"
 	| "quarantine"
 	| "leaderboard"
 	| "receipt"

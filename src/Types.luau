@@ -23,6 +23,8 @@ export type Context = {
 	closing: () -> boolean,
 	--> The schema and migrations the data follows.
 	plan: Migrate.Plan,
+	--> What a save that looks like a wipe does: report it, hold it, or neither (see WipeGuard).
+	wipeGuard: "warn" | "block" | false,
 	--> Called once when a session ends, so the store can forget it.
 	forget: (session: Session) -> (),
 	--> Called after each save stored the data (`final` on the release): the leaderboards' mirror.
@@ -58,6 +60,8 @@ export type Session = {
 	serial: Serial.Serial,
 	--> The last validation problem reported, so it is not reported on every renewal.
 	lastProblem: string?,
+	--> The wipe message already reported, so a held save does not report it on every beat.
+	wipeProblem: string?,
 	--> The incoming messages and their handlers.
 	inbox: Inbox.Inbox,
 	--> Save at the next tick the key's write spacing allows, not at the next renewal: a message was
