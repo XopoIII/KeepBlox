@@ -72,7 +72,7 @@ Spec.test("Typings: the kinds onError fires are the same list in Luau and for ro
 	const luau = assert(string.match(fs.readFile("src/Report.luau"), "\nexport type ErrorKind =(.-)\n\n"))
 	const declared = assert(string.match(DECLARATIONS, "\n\ttype ErrorKind =(.-);"))
 	const kinds = words(luau)
-	Spec.equal(#kinds, 15)
+	Spec.equal(#kinds, 16)
 	Spec.equal(words(declared), kinds)
 	-- The listener of each store, the shared one, the schedule and the tally is told the kind, by that type.
 	Spec.equal(select(2, string.gsub(DECLARATIONS, "kind: ErrorKind%]>", "")), 4)

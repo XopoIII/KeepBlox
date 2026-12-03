@@ -132,11 +132,35 @@ is, so `KeepBlox.processReceipt(store, ...)` and a handler taking `KeepBlox.Prof
 | `config` | `ConfigOverrides` | Overrides for `KeepBlox.defaults`: any of its settings. An unknown name is a type error under the new solver, and it or a value that is not a positive number raises an error when the store opens. See [Config](/KeepBlox/reference/config/). |
 | `mock` | `boolean` or `string` | Keep profiles in memory, never in a live data store: `true` for the scratch set `"scratch"`, or the name of a set. |
 | `reconcile` | boolean | Fill keys the stored data lacks from the template, deeply, on every load. Existing values are never replaced. Default `true`. A schema store fills from the schema's defaults instead. |
+| `wipeGuard` | `"warn"`, `"block"` or `false` | What a save that removes a top-level key, or loses over 60% of its stored size, does. `"warn"` (default) reports it through `onError` and saves; `"block"` keeps the last good data and answers the save `false` until a `profile:save(true)` forces it through; `false` turns the check off. See [Wipe guard](#wipe-guard). |
 | `studio` | `"live"`, `"memory"` or `"copy"` | What Studio play tests do with data. Default `"live"`. Live servers ignore it. See [Studio and testing](/KeepBlox/guides/studio-and-testing/). |
 | `import` | Importer | Where a key's data comes from on its first load, when moving from another library. |
 | `leaderboards` | `{ [string]: ((data) -> number?) \| { read, period } }` | Boards mirrored to ordered data stores. See [Leaderboards](/KeepBlox/guides/leaderboards/). |
 | `leaderboardOptions` | `{ interval: number?, cache: number? }` | Seconds between one profile's board writes (default 60), and seconds a `leaderboard` answer is kept (default 60). |
 | `compress` | `{ above: number }` | Store profiles over `above` bytes compressed. Off by default: ProfileStore cannot read a compressed profile. See [Large profiles](/KeepBlox/guides/large-profiles/). |
+
+### Wipe guard
+
+```lua
+local store = KeepBlox.store("Profiles", {
+	template = TEMPLATE,
+	wipeGuard = "block", -- "warn" by default; block while you test on a real game
+})
+```
+
+`wipeGuard` catches a save that looks like an accidental wipe: a top-level key the last stored data had
+is missing, or a profile over 1 KB lost more than 60% of its stored size. The check is deliberately
+shallow: it cannot tell a bug that cleared a profile from a player who sold everything, so `"warn"`
+(the default) reports `"wipe"` through `onError` and saves anyway.
+
+`"block"` is for testing on a real game: the data write is held, the last good save stays, and the save
+answers `false`. A deliberate wipe goes through with `profile:save(true)`; `store:edit` and
+`store:restore` force it too, since both are explicit support actions. Once the guard is quiet on your
+games, switch the store option to `"block"` (or the default in a later release). `false` turns the
+check off.
+
+A store with `writeVersion` stores a turned-down version, whose shape and serialized size are not the
+live data's: the guard is skipped there, since it would compare data at two different versions.
 
 ## Store fields
 
@@ -177,6 +201,7 @@ end)
 | `"migration"` | A load found data it cannot use: a newer schema version, a migration that threw, or data that does not fit the schema. The load fails with that reason. |
 | `"release"` | A key a load gave up was not given back, or not let go of; or a key this server held with no session was freed for the server asking for it, or could not be. |
 | `"snapshot"` | A dead server's last heartbeat could not be used or stored, so the stored data is used. |
+| `"wipe"` | A save removed a top-level key or collapsed the data, and the wipe guard reported it. |
 | `"quarantine"` | The stored value is not a profile: it was copied to `<store>__quarantine` and left untouched. |
 | `"leaderboard"` | A leaderboard's read function threw, or its ordered data store was not written. |
 | `"receipt"` | A purchase has no grant, or its grant threw; it is answered `NotProcessedYet`. |

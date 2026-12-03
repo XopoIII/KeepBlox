@@ -121,7 +121,7 @@ const function runLive(
 	if problem then
 		return problem
 	end
-	if not Session.save(live.context, live) then
+	if not Session.save(live.context, live, false, true) then
 		return { ok = false, reason = "failed", message = "the save was not stored" }
 	end
 	return { ok = true, data = Record.copy(profile.Data), losses = lossesOf(before, profile.Data) }

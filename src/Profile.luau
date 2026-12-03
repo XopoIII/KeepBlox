@@ -48,8 +48,9 @@ export type Profile<T = any> = {
 	--> Fires once, when the session ends. `Data` is frozen by then.
 	onEnded: Signal.Signal<EndReason>,
 	isActive: (self: Profile<T>) -> boolean,
-	--> Saves now and yields until it is stored: true, or false if it could not be.
-	save: (self: Profile<T>) -> boolean,
+	--> Saves now and yields until it is stored: true, or false if it could not be. `force` lets a
+	--> save that looks like a wipe through a store whose `wipeGuard` is `"block"` (see WipeGuard).
+	save: (self: Profile<T>, force: boolean?) -> boolean,
 	--> Ends the session: a final save, then the lock is released. Yields until done.
 	release: (self: Profile<T>) -> (),
 	--> Handles offline messages sent to this key (`store:message`). Each message goes to one handler:
@@ -63,7 +64,7 @@ export type Profile<T = any> = {
 --> What the session behind a profile provides.
 export type Backing = {
 	isActive: () -> boolean,
-	save: () -> boolean,
+	save: (force: boolean?) -> boolean,
 	release: () -> (),
 	handle: (handler: (message: any, processed: () -> ()) -> ()) -> (),
 }
@@ -104,8 +105,8 @@ function Profile.new(
 		isActive = function(_: Profile): boolean
 			return backing.isActive()
 		end,
-		save = function(_: Profile): boolean
-			return backing.save()
+		save = function(_: Profile, force: boolean?): boolean
+			return backing.save(force)
 		end,
 		release = function(_: Profile)
 			backing.release()

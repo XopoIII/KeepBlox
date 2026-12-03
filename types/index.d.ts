@@ -13,6 +13,7 @@ declare namespace KeepBlox {
 		| "migration"
 		| "release"
 		| "snapshot"
+		| "wipe"
 		| "quarantine"
 		| "leaderboard"
 		| "receipt"
@@ -61,7 +62,7 @@ declare namespace KeepBlox {
 		readonly onSaveAnswered: Signal<[stored: boolean, outcome: SaveOutcome, final: boolean]>;
 		readonly onEnded: Signal<[reason: EndReason]>;
 		isActive(): boolean;
-		save(): boolean;
+		save(force?: boolean): boolean;
 		release(): void;
 		onMessage(handler: (message: unknown, processed: () => void) => void): void;
 		addUserId(userId: number): void;
@@ -243,6 +244,8 @@ declare namespace KeepBlox {
 		config?: ConfigOverrides;
 		mock?: boolean | string;
 		reconcile?: boolean;
+		/** What a save that looks like a wipe does: "warn" (default), "block", or false to turn it off. */
+		wipeGuard?: "warn" | "block" | false;
 		/** Opt-in features that write extra record metadata; off by default for ProfileStore rollouts. */
 		features?: { idempotency?: boolean };
 		studio?: "live" | "memory" | "copy";

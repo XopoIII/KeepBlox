@@ -100,7 +100,7 @@ True while the session is live and not releasing.
 ### save
 
 ```lua
-profile:save(): boolean
+profile:save(force: boolean?): boolean
 ```
 
 Saves now and yields until it is stored: `true`, or `false` when it could not be (the call failed, the
@@ -109,6 +109,10 @@ last good play, or the last snapshot that could be stored instead, and `false` s
 hold the data as of this call. It also renews the lease. Calls made while a save
 waits for its turn join that save, so calling `save` in a loop makes one write, not a queue of them.
 A save never ends the session.
+
+`force` sends a save through a store whose [`wipeGuard`](/KeepBlox/reference/store/#wipe-guard) is
+`"block"` and whose data looks like a wipe. Use it for a deliberate reset, and only after the wipe was
+investigated.
 
 The write runs in a thread of the library's own, and the caller only waits for it. So a game may cancel
 a thread that is inside `save` (`task.cancel`, `coroutine.close`): the thread ends there, the save it

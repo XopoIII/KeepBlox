@@ -204,6 +204,23 @@ call. In the `poison` benchmark a bad string loses no play: 0 steps, against 258
 - `tests/unit/Migrate.luau`: "Migrate: a save that breaks the schema is refused with its path"
 - `tests/scenario/KeepBlox.luau`: "KeepBlox: bad data never blocks the release (baseline: the next server waits 46 s)"
 
+## A save that looks like a wipe is reported, and can be held
+
+A game bug or a migration can clear a profile and then save it. KeepBlox compares every changed save
+with the data of the last successful one: a top-level key that vanished, or a profile over 1 KB that
+lost more than 60% of its stored size, is a wipe. `wipeGuard = "warn"` (the default) reports it through
+`store.onError` as `"wipe"` and lets the save through. `"block"` holds the data write, keeps the last
+good data, and answers the save `false` until a deliberate `profile:save(true)`; `store:edit` and
+`store:restore` force the write too. The check never changes the stored format.
+
+- `tests/unit/WipeGuard.luau`: "WipeGuard: a missing top-level key is reported, and 'warn' still saves"
+- `tests/unit/WipeGuard.luau`: "WipeGuard: 'block' holds the write, reports once, and 'save(true)' forces it"
+- `tests/unit/WipeGuard.luau`: "WipeGuard: a size collapse is a wipe even when every key is present"
+- `tests/unit/WipeGuard.luau`: "WipeGuard: an ordinary change is not a wipe"
+- `tests/unit/WipeGuard.luau`: "WipeGuard: a release under 'block' keeps the last good data and still ends"
+- `tests/unit/WipeGuard.luau`: "WipeGuard: store:edit forces a deliberate wipe through 'block'"
+- `tests/unit/WipeGuard.luau`: "WipeGuard: false turns the check off"
+
 ## Offline messages are handled exactly once
 
 A message leaves the queue only in the same write that stores what its handler did. Until that write
