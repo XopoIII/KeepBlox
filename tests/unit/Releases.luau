@@ -71,7 +71,10 @@ const RELEASE_2 = {
 	migrations = { [1] = WRAP[1], [2] = RENAME },
 	writeVersion = 1,
 }
-const RELEASE_3 = { template = { gold = 0, stats = { wins = 0 } }, migrations = { [1] = WRAP[1], [2] = RENAME } }
+const RELEASE_3: KeepBlox.StoreOptions = {
+	template = { gold = 0, stats = { wins = 0 } },
+	migrations = { [1] = WRAP[1], [2] = RENAME },
+}
 
 const function open(world: World.World, name: string, release: any): KeepBlox.Store
 	const options = table.clone(release)

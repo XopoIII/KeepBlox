@@ -29,6 +29,13 @@ export type Step = (data: any) -> ...any
 --> One migration: the step up, or the step up and the step back down.
 export type Migration = Step | { read up: Step, read down: Step }
 
+--> What `KeepBlox.migrate` and `KeepBlox.migrateDown` take.
+export type Options = {
+	read schema: Schema.Node?,
+	read version: number?,
+	read migrations: { read [number]: Migration }?,
+}
+
 export type Plan = {
 	schema: Schema.Node?,
 	--> The version this server plays at.
