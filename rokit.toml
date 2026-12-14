@@ -1,6 +1,6 @@
 # Tools managed by Rokit (https://github.com/rojo-rbx/rokit). Run `rokit install` after cloning.
 #
-# Every version is pinned exactly, to the latest stable release at the time it was added (2026-10-04).
+# Every version is pinned exactly, to the latest stable release at the time it was added (2026-12-14).
 # When a pin is bumped, it goes to the latest stable release again, never to a prerelease.
 #
 # Tests and benchmarks run on LuneBlox, a Lune fork that runs the Luau version and fast flags Roblox
@@ -8,10 +8,10 @@
 
 [tools]
 rojo = "rojo-rbx/rojo@7.7.1"                # Studio sync, and sourcemaps for luau-lsp
-luneblox = "XopoIII/LuneBlox@0.12.3"       # Luau runtime for tests and benchmarks
-luau-lsp = "JohnnyMorganz/luau-lsp@1.70.1"  # `luau-lsp analyze` is the type gate
-selene = "Kampfkarren/selene@0.32.0"        # linter
-stylua = "JohnnyMorganz/StyLua@2.6.0"       # formatter
-lefthook = "evilmartians/lefthook@2.2.4"    # git hooks
+luneblox = "XopoIII/LuneBlox@0.15.1"       # Luau runtime for tests and benchmarks
+luau-lsp = "JohnnyMorganz/luau-lsp@1.71.0"  # `luau-lsp analyze` is the type gate
+selene = "Kampfkarren/selene@0.33.0"        # linter
+stylua = "JohnnyMorganz/StyLua@2.7.0"       # formatter
+lefthook = "evilmartians/lefthook@2.3.2"    # git hooks
 wally = "UpliftGames/wally@0.3.2"                     # publishes the Wally package
 pesde = "pesde-pkg/pesde@0.7.6+registry.0.2.4"      # publishes the pesde package

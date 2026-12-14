@@ -3,6 +3,26 @@
 Every release is listed here, newest first. The format follows Keep a Changelog, and versions follow
 semantic versioning.
 
+## 0.12.1 - 2026-12-14
+
+A tooling release. No runtime behaviour changed, so a rollout is safe in both directions.
+
+### Changed
+
+- The toolchain is at its latest stable releases: LuneBlox 0.15.1, luau-lsp 1.71.0, Selene 0.33.0,
+  StyLua 2.7.0 and lefthook 2.3.2. The docs site is on Astro 7.5.1, Starlight 0.43.3 and
+  starlight-links-validator 0.27.2, with `css-what` overridden to 8.1.0 so `npm audit` is clean, and
+  CI's `actions/setup-node` is 7.2.0.
+- `Migrate.Options` is a named type, exported as `KeepBlox.MigrateOptions`, and `KeepBlox.migrate`
+  and `KeepBlox.migrateDown` name it instead of repeating it.
+
+### Fixed
+
+- `KeepBlox.migrate` and `KeepBlox.migrateDown` accept a plain options table again under luau-lsp
+  1.71.0's type solver, which could not compare the recursive read-only schema type across a module
+  boundary when the same table type also named migrations. The fixtures are annotated with
+  `KeepBlox.MigrateOptions` instead of being inferred.
+
 ## 0.12.0 - 2026-12-03
 
 ### Added
