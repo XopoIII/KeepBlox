@@ -49,8 +49,8 @@ return {
 	},
 	{
 		file = "src/Session.luau",
-		from = "const ok, outcome = pcall(Write.run, context, session, false, false, nil)",
-		to = "const ok, outcome = true, Write.run(context, session, false, false, nil)",
+		from = "const ok, outcome = pcall(Write.run, context, session, false, false, nil, force)",
+		to = "const ok, outcome = true, Write.run(context, session, false, false, nil, force)",
 		breaks = "a write that throws still answers those who joined it",
 	},
 	{

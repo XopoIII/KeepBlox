@@ -9,6 +9,7 @@
 [tools]
 rojo = "rojo-rbx/rojo@7.7.1"                # Studio sync, and sourcemaps for luau-lsp
 luneblox = "XopoIII/LuneBlox@0.15.1"       # Luau runtime for tests and benchmarks
+lune = "XopoIII/LuneBlox@0.15.1"            # the same runtime under the name `pesde publish` probes
 luau-lsp = "JohnnyMorganz/luau-lsp@1.71.0"  # `luau-lsp analyze` is the type gate
 selene = "Kampfkarren/selene@0.33.0"        # linter
 stylua = "JohnnyMorganz/StyLua@2.7.0"       # formatter
