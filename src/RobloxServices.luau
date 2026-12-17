@@ -172,7 +172,9 @@ function RobloxServices.build(): Services.Services
 		jobId = sessionIdentity(),
 		isStudio = game:GetService("RunService"):IsStudio(),
 		bindToClose = function(callback: () -> ())
-			game:BindToClose(callback)
+			game:BindToClose(function(_: Enum.CloseReason)
+				callback()
+			end)
 		end,
 		guid = function(): string
 			return game:GetService("HttpService"):GenerateGUID(false)
