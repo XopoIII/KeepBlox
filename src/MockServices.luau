@@ -233,6 +233,7 @@ function MockServices.isNoAccess(message: string): boolean
 	return string.find(message, "403", 1, true) ~= nil
 		or string.find(message, "must publish", 1, true) ~= nil
 		or string.find(message, "API access", 1, true) ~= nil
+		or string.find(message, "access to APIs", 1, true) ~= nil
 end
 
 return MockServices

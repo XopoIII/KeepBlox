@@ -47,6 +47,9 @@ export type Session = {
 	--> True from the moment a release begins: the data is frozen then, so the final save holds every
 	--> change the game made.
 	releasing: boolean,
+	--> What the session last stored is known; false after a failed write, which may have landed, so
+	--> the next write stores the data again (see Write, Snapshots).
+	uncertain: boolean,
 	--> The canonical text of the data as last stored, when it is small enough to snapshot.
 	storedText: string?,
 	--> The data as last stored, when it is too large to snapshot: compared without a text instead.
@@ -76,6 +79,11 @@ export type Session = {
 	storedReceipts: { [string]: boolean },
 	--> The idempotent edit ids the stored record is known to hold (see Edit).
 	storedOnce: { [string]: boolean },
+	--> Ids of edits whose write failed and was rolled back: the next stored write removes them from
+	--> the record, so a retry can apply the edit again.
+	forgetOnce: { [string]: boolean },
+	--> Force the release's final save through a wipe guard that would hold it (see Edit).
+	releaseForce: boolean,
 	--> The hand-over subscription, set up before the claim; `done` once the session ended.
 	listener: { session: Session?, connection: Services.Connection?, done: boolean },
 	--> A manual save waiting in the lane that has not taken its snapshot yet. Later calls join it:
@@ -104,7 +112,7 @@ export type Session = {
 
 export type Base = { text: string, data: any, print: string? }
 
-export type Pending = { done: boolean, stored: boolean, waiters: { thread } }
+export type Pending = { done: boolean, stored: boolean, force: boolean, waiters: { thread } }
 
 --> The last snapshot that could be stored: `data` as stored (at the plan's `write` version), `play` as
 --> the game has it (at its `version`; the same table when the two are one).

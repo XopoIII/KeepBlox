@@ -7,8 +7,6 @@ type Declaration = Shapes.Declaration
 type Hold = Shapes.Hold
 type Part = Shapes.Part
 
-const TAKES = 100
-
 const Part = {}
 
 --> Refuses a declaration that could not be opened or would oversell.
@@ -29,6 +27,14 @@ function Part.check(declaration: Declaration): ()
 		)
 	else
 		assert(declaration.stock == nil, "KeepBlox: an Open quantity leaves stock out")
+	end
+	if declaration.history ~= nil then
+		assert(
+			type(declaration.history) == "number"
+				and declaration.history == math.floor(declaration.history)
+				and declaration.history > 0,
+			"KeepBlox: a quantity's history must be a whole number above 0"
+		)
 	end
 end
 
@@ -93,10 +99,10 @@ function Part.findHold(part: Part, id: string): (Hold?, number?)
 	return nil, nil
 end
 
---> Records a named take, keeping the newest `TAKES` ids.
-function Part.note(part: Part, id: string, at: number)
+--> Records a named take, keeping the newest `limit` ids when one is set.
+function Part.note(part: Part, id: string, at: number, limit: number?)
 	table.insert(part.takes, { id = id, at = at })
-	while #part.takes > TAKES do
+	while limit ~= nil and #part.takes > limit do
 		table.remove(part.takes, 1)
 	end
 end

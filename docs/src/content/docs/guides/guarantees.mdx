@@ -211,7 +211,9 @@ with the data of the last successful one: a top-level key that vanished, or a pr
 lost more than 60% of its stored size, is a wipe. `wipeGuard = "warn"` (the default) reports it through
 `store.onError` as `"wipe"` and lets the save through. `"block"` holds the data write, keeps the last
 good data, and answers the save `false` until a deliberate `profile:save(true)`; `store:edit` and
-`store:restore` force the write too. The check never changes the stored format.
+`store:restore` force the write too. A held wipe stays out of MemoryStore snapshots and offered
+fallbacks, and a top-level key optional in a schema may be cleared without tripping the guard. The
+check never changes the stored format.
 
 - `tests/unit/WipeGuard.luau`: "WipeGuard: a missing top-level key is reported, and 'warn' still saves"
 - `tests/unit/WipeGuard.luau`: "WipeGuard: 'block' holds the write, reports once, and 'save(true)' forces it"

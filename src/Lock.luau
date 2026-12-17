@@ -226,6 +226,9 @@ function Lock.save(
 	if payload.receipts ~= nil then
 		Record.ours(meta).receipts = payload.receipts
 	end
+	if payload.forgetOnce ~= nil then
+		Record.ours(meta).once = Once.forget(Record.ours(meta).once, payload.forgetOnce)
+	end
 	if payload.once ~= nil then
 		const ours = Record.ours(meta)
 		if not Once.seen(ours.once, payload.once.id) then

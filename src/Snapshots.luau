@@ -15,6 +15,7 @@ const Repair = require("./Repair")
 const Schema = require("./Schema")
 const Types = require("./Types")
 const Validate = require("./Validate")
+const WipeGuard = require("./WipeGuard")
 
 export type Snapshot = {
 	c: number,
@@ -49,6 +50,7 @@ Snapshots.WALK_LIMIT = WALK_LIMIT
 --> encoding is `encoded`. A copy of it is kept to make snapshot edits against, when it is small enough.
 function Snapshots.stored(context: Types.Context, session: Types.Session, encoded: Validate.Encoded, data: any)
 	const text = encoded.text
+	session.uncertain = false
 	session.storedText = text
 	session.storedSize = encoded.size
 	--> No text means a profile too large to snapshot: its next save is compared against this copy.
@@ -58,6 +60,12 @@ function Snapshots.stored(context: Types.Context, session: Types.Session, encode
 			and data ~= nil
 		then { text = text, data = Record.copy(Codec.unpack(context.services.codec, data)), print = nil }
 		else nil
+end
+
+--> The store may no longer hold what was last stored: a failed write may have landed. The next save
+--> must store the data again even when its text matches the last known one (see Write).
+function Snapshots.forget(session: Types.Session)
+	session.uncertain = true
 end
 
 -- The data as last stored, with its fingerprint; nil when there is none to make edits against.
@@ -138,6 +146,22 @@ function Snapshots.take(
 			-- must not come back through a save's fallback (see Write).
 			session.good = nil
 			taken.covered[session] = true
+			continue
+		end
+		if
+			context.wipeGuard == "block"
+			and context.plan.write == context.plan.version
+			and WipeGuard.check(
+					session.profile.LastSavedData,
+					data,
+					encoded.size,
+					session.storedSize,
+					context.plan.schema
+				)
+				~= nil
+		then
+			-- A save would hold this wipe. A beat must not carry it to MemoryStore, nor keep it as the
+			-- last good snapshot a refused write may fall back to.
 			continue
 		end
 		if context.plan.schema then

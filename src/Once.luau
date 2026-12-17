@@ -80,6 +80,24 @@ function Once.seen(list: any, id: string): boolean
 	return Once.find(list, id) ~= nil
 end
 
+--> `list` without the entries of `ids` (a stored list, any shape), for rolling back a failed edit.
+function Once.forget(list: any, ids: { string }): { Entry }?
+	if type(list) ~= "table" then
+		return nil
+	end
+	const drop: { [string]: boolean } = {}
+	for _, id in ids do
+		drop[id] = true
+	end
+	const kept: { Entry } = {}
+	for _, entry in list do
+		if not (type(entry) == "table" and drop[entry[1]] == true) then
+			table.insert(kept, entry)
+		end
+	end
+	return if #kept > 0 then kept else nil
+end
+
 --> `list` (a stored list, any shape) with `id` added, started at wall clock `at`, with what became of
 --> it (`fate`, kept as the entry's third element) when that is worth telling a later try; ids older
 --> than `keep` seconds by `now`, and the oldest past `KEEP`, are left out.

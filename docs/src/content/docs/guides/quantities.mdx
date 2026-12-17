@@ -26,6 +26,7 @@ local store = KeepBlox.store("Profiles", {
 | `mode` | `"Final"`: a fixed stock that never refills. `"Open"`: a pot that `deposit` adds to. |
 | `stock` | Final only, and required. The whole stock, split evenly over the parts (the first parts take the remainder). |
 | `closed` | `true` refuses `open` and `take` in this build. A restock is a new name. |
+| `history` | How many take ids each part remembers. Omitted keeps every id; `100` keeps the newest 100 only. |
 
 ## Open
 
@@ -50,9 +51,11 @@ end
 largest take the game allows: a take larger than every part's free units answers `"short"`, even when
 the whole stock has room.
 
-`options.id` makes the take idempotent: the same id applies once, even when a retry lands late. An ok
-result says `applied = true` when this call sold the units and `applied = false` when that id was
-already stored.
+`options.id` makes the take idempotent: the same id applies once, even when a retry lands late. A
+named take checks every part for its id before selling from any of them. An ok result says
+`applied = true` when this call sold the units and `applied = false` when that id was already stored.
+Ids are kept without a count limit by default; declare `history = 100` (or another whole number above
+0) to remember only the newest ids per part.
 
 | Reason | When |
 |---|---|

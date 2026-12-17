@@ -36,13 +36,26 @@ end
 
 --> Why `data` looks like a wipe against the last stored `saved` data and `storedSize`, or nil. Called
 --> only when the store writes the live version: a turned-down version (`writeVersion`) has a different
---> shape and size, so it has no trustworthy baseline.
-function WipeGuard.check(saved: any, data: any, size: number, storedSize: number): string?
+--> shape and size, so it has no trustworthy baseline. `schema` (a record node) names optional fields
+--> whose absence is allowed, never a wipe.
+function WipeGuard.check(saved: any, data: any, size: number, storedSize: number, schema: any?): string?
 	if type(saved) ~= "table" or type(data) ~= "table" then
 		return nil
 	end
+	const optional: { [string]: boolean } = {}
+	local shape = schema
+	while type(shape) == "table" and shape.kind == "optional" do
+		shape = shape.item
+	end
+	if type(shape) == "table" and type(shape.fields) == "table" then
+		for name, field in shape.fields do
+			if type(field) == "table" and field.kind == "optional" then
+				optional[name] = true
+			end
+		end
+	end
 	for key in saved do
-		if type(key) == "string" and data[key] == nil then
+		if type(key) == "string" and data[key] == nil and not optional[key] then
 			return `top-level key "{key}" vanished`
 		end
 	end
