@@ -3,6 +3,17 @@
 Every release is listed here, newest first. The format follows Keep a Changelog, and versions follow
 semantic versioning.
 
+## 0.12.2 - 2026-12-17
+
+A compatibility release for Roblox Studio 0.751's type solver. No runtime behaviour changed, so a
+rollout is safe in both directions.
+
+### Fixed
+
+- The `BindToClose` adapter registers a wrapper that takes `Enum.CloseReason`, so Studio 0.751's new
+  type solver no longer warns when a `() -> ()` callback goes to `game:BindToClose`. The public
+  `Services` seam callback type is unchanged.
+
 ## 0.12.1 - 2026-12-14
 
 A tooling release. No runtime behaviour changed, so a rollout is safe in both directions.
