@@ -111,8 +111,9 @@ waits for its turn join that save, so calling `save` in a loop makes one write, 
 A save never ends the session.
 
 `force` sends a save through a store whose [`wipeGuard`](/KeepBlox/reference/store/#wipe-guard) is
-`"block"` and whose data looks like a wipe. Use it for a deliberate reset, and only after the wipe was
-investigated.
+`"block"` and whose data looks like a wipe. A forced save that joins a save already queued forces
+that shared write, so the force is not lost. Use it for a deliberate reset, and only after the wipe
+was investigated.
 
 The write runs in a thread of the library's own, and the caller only waits for it. So a game may cancel
 a thread that is inside `save` (`task.cancel`, `coroutine.close`): the thread ends there, the save it

@@ -154,10 +154,12 @@ shallow: it cannot tell a bug that cleared a profile from a player who sold ever
 (the default) reports `"wipe"` through `onError` and saves anyway.
 
 `"block"` is for testing on a real game: the data write is held, the last good save stays, and the save
-answers `false`. A deliberate wipe goes through with `profile:save(true)`; `store:edit` and
-`store:restore` force it too, since both are explicit support actions. Once the guard is quiet on your
-games, switch the store option to `"block"` (or the default in a later release). `false` turns the
-check off.
+answers `false`. A held wipe is also left out of MemoryStore snapshots and is not used as the
+fallback for a save that cannot be stored. A top-level key that is optional in the store's schema
+may be absent without looking like a wipe. A deliberate wipe goes through with `profile:save(true)`;
+`store:edit` and `store:restore` force it too, since both are explicit support actions. Once the guard
+is quiet on your games, switch the store option to `"block"` (or the default in a later release).
+`false` turns the check off.
 
 A store with `writeVersion` stores a turned-down version, whose shape and serialized size are not the
 live data's: the guard is skipped there, since it would compare data at two different versions.

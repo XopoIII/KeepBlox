@@ -150,7 +150,7 @@ const MUTANTS: { Mutant } = {
 		breaks = "a snapshot is at the version this server stores",
 	},
 	{
-		file = "src/Tx.luau",
+		file = "src/TxWork.luau",
 		from = "schemaVersion = if data ~= nil then context.plan.write else nil,",
 		to = "schemaVersion = nil,",
 		breaks = "a trade stores the version its data is at (no migration runs twice)",
@@ -287,6 +287,7 @@ for _, more in
 		require("./MutantsSpacing"), -- the spacing between a session's writes to its key (0.9.3)
 		require("./MutantsReleaseLanded"), -- a release whose earlier try landed unanswered (0.9.6)
 		require("./MutantsNewFeatures"), -- losses, save answers, named edits, transactions and quantities
+		require("./MutantsIssue71"), -- trade order, failed-write memory, wipe guard snapshots and options
 	} :: { { Mutant } }
 do
 	for _, mutant in more do

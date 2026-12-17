@@ -77,6 +77,8 @@ export type Payload = {
 	receipts: { string }?,
 	--> An idempotent edit's id, stored with `data` by this same write (see Edit).
 	once: { id: string, at: number }?,
+	--> Ids to remove from the record's stored `once` list with this write (see Edit, Once).
+	forgetOnce: { string }?,
 	--> The schema version `data` is at, stored with it.
 	schemaVersion: number?,
 	--> An open trade's journal, stored with `data` (see Trade); false clears it.

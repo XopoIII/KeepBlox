@@ -90,41 +90,31 @@ const function runLive(
 	once: { id: string, at: number }?
 ): Result
 	const profile = live.profile
-	const before = if options.reportLosses then Record.copy(profile.Data) else nil
-	if once ~= nil then
-		const undo = Undo.take(profile.Data)
-		const ok, applied, problem = Session.editOnce(
-			live.context,
-			live,
-			once.id,
-			once.at,
-			function(): Session.EditProblem?
-				return asProblem(apply(state, profile.Data, edit))
-			end,
-			function()
-				Undo.restore(profile.Data, undo)
-			end
-		)
-		if problem ~= nil then
-			return { ok = false, reason = problem.reason, message = problem.message }
-		elseif not ok then
-			return { ok = false, reason = "failed", message = "the save was not stored" }
+	local before: any = nil
+	const ok, applied, problem = Session.edit(live.context, live, once, function(): Session.EditProblem?
+		if options.reportLosses then
+			before = Record.copy(profile.Data)
 		end
+		return asProblem(apply(state, profile.Data, edit))
+	end)
+	if problem ~= nil then
+		return { ok = false, reason = problem.reason, message = problem.message }
+	elseif not ok then
+		return { ok = false, reason = "failed", message = "the save was not stored" }
+	end
+	if options.reportLosses and before == nil then
+		before = Record.copy(profile.Data)
+	end
+	const losses = lossesOf(before, profile.Data)
+	if once ~= nil then
 		return {
 			ok = true,
 			applied = applied,
 			data = Record.copy(profile.Data),
-			losses = lossesOf(before, profile.Data),
+			losses = losses,
 		}
 	end
-	const problem = apply(state, profile.Data, edit)
-	if problem then
-		return problem
-	end
-	if not Session.save(live.context, live, false, true) then
-		return { ok = false, reason = "failed", message = "the save was not stored" }
-	end
-	return { ok = true, data = Record.copy(profile.Data), losses = lossesOf(before, profile.Data) }
+	return { ok = true, data = Record.copy(profile.Data), losses = losses }
 end
 
 -- The edit on a key this server claims quietly, then releases.
@@ -140,31 +130,27 @@ const function runOffline(
 		return { ok = false, reason = loaded.reason }
 	end
 	const profile = loaded.profile
-	const before = if options.reportLosses then Record.copy(profile.Data) else nil
+	local before: any = nil
 	if once ~= nil then
 		const session = state.sessions[key]
 		if session == nil then
 			profile:release()
 			return { ok = false, reason = "failed", message = "the loaded key has no session" }
 		end
-		const undo = Undo.take(profile.Data)
-		const ok, applied, problem = Session.editOnce(
-			session.context,
-			session,
-			once.id,
-			once.at,
-			function(): Session.EditProblem?
-				return asProblem(apply(state, profile.Data, edit))
-			end,
-			function()
-				Undo.restore(profile.Data, undo)
+		const ok, applied, problem = Session.edit(session.context, session, once, function(): Session.EditProblem?
+			if options.reportLosses then
+				before = Record.copy(profile.Data)
 			end
-		)
+			return asProblem(apply(state, profile.Data, edit))
+		end)
 		profile:release()
 		if problem ~= nil then
 			return { ok = false, reason = problem.reason, message = problem.message }
 		elseif not ok then
 			return { ok = false, reason = "failed", message = "the save was not stored" }
+		end
+		if options.reportLosses and before == nil then
+			before = Record.copy(profile.Data)
 		end
 		return {
 			ok = true,
@@ -173,8 +159,16 @@ const function runOffline(
 			losses = lossesOf(before, profile.Data),
 		}
 	end
+	if options.reportLosses then
+		before = Record.copy(profile.Data)
+	end
 	const problem = apply(state, profile.Data, edit)
 	const data = Record.copy(profile.Data)
+	const session = state.sessions[key]
+	if problem == nil and session ~= nil then
+		-- An explicit edit forces a deliberate wipe through, as on a live profile.
+		session.releaseForce = true
+	end
 	profile:release()
 	if problem then
 		return problem

@@ -3,6 +3,37 @@
 Every release is listed here, newest first. The format follows Keep a Changelog, and versions follow
 semantic versioning.
 
+## 0.12.3 - 2026-12-17
+
+A correctness release for trades, purchases, edits, failed writes, the wipe guard and limited items.
+The record format is unchanged, so a rollout is safe in both directions.
+
+### Fixed
+
+- **Trades pass data in the caller's key order.** Sorting keys for the lanes no longer reorders the
+  callback's arguments. A named trade stores its keys as a set: retrying with the same keys in any
+  order answers `{ ok = true, applied = false }`, and only a different key set fails.
+- **A trade id sent twice at once applies once.** The id check and claim now happen inside the lanes,
+  with one atomic record create or existing-record answer.
+- **A purchase granted while an edit or trade yields is not undone.** Grants, edits and their undo
+  copies run inside the session's write lane; an idempotent edit's undo copy is taken when the lane
+  starts, and a grant that throws restores its partial change.
+- **A save that landed but errored no longer makes the next save skip its write.** A failed write
+  marks the stored state uncertain, so the next save writes the data again even when its text matches
+  what was last known stored.
+- **An idempotent edit whose write landed but errored can be retried after a rejoin.** Rolling back
+  the uncertain save removes its stored `once` id on the next stored write, so the id does not
+  suppress the retry. An unnamed edit whose save fails is rolled back in memory and a retry applies
+  once. Offline edits force a deliberate wipe through the guard, as documented.
+- **Wipe guard snapshots and options.** A held wipe is left out of MemoryStore snapshots and
+  fallbacks. `profile:save(true)` keeps its force when it joins a queued save. Optional schema keys
+  may be cleared without looking like a wipe. `onSaved` no longer fires for a held save.
+- **Limited items.** A named take checks every part for its id before selling from any part. Take ids
+  are kept without a count limit by default, with `history = 100` available to cap them per part.
+  `deposit` answers `false` before `open` or after `close`.
+- **Studio no-API-access detection** recognizes the `"access to APIs"` refusal and switches to
+  memory at once instead of retrying until timeout.
+
 ## 0.12.2 - 2026-12-17
 
 A compatibility release for Roblox Studio 0.751's type solver. No runtime behaviour changed, so a

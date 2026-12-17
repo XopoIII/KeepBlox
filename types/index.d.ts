@@ -202,6 +202,8 @@ declare namespace KeepBlox {
 		mode: "Final" | "Open";
 		stock?: number;
 		closed?: boolean;
+		/** How many take ids each part remembers. Omit to keep every id; 100 keeps the newest 100 only. */
+		history?: number;
 	}
 
 	type QuantityFailure = "missing" | "closed" | "short" | "expired" | "failed";

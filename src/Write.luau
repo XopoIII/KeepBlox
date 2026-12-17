@@ -111,8 +111,8 @@ function Write.run(
 		end
 	end
 	-- Whether this write stores something new: texts compare texts, large profiles compare copies.
-	local changed = false
-	if encoded then
+	local changed = session.uncertain
+	if encoded and not changed then
 		const text = encoded.text
 		if text ~= nil then
 			changed = text ~= session.storedText
@@ -132,7 +132,7 @@ function Write.run(
 	-- player spending everything. The check is shallow on purpose; see WipeGuard.
 	local wipe: string? = nil
 	if encoded and changed and context.wipeGuard ~= false and plan.write == plan.version then
-		wipe = WipeGuard.check(profile.LastSavedData, snapshot, encoded.size, session.storedSize)
+		wipe = WipeGuard.check(profile.LastSavedData, snapshot, encoded.size, session.storedSize, schema)
 	end
 	if wipe then
 		if session.wipeProblem ~= wipe then
@@ -143,6 +143,14 @@ function Write.run(
 		session.wipeProblem = nil
 	end
 	const blocked = wipe ~= nil and context.wipeGuard == "block" and force ~= true
+	local forgetting: { string }? = nil
+	if next(session.forgetOnce) ~= nil then
+		forgetting = {}
+		for id in session.forgetOnce do
+			table.insert(forgetting, id)
+		end
+		table.sort(forgetting)
+	end
 	local data: any = nil
 	local fellBack = false
 	local usedGood: Types.Good? = nil
@@ -157,7 +165,11 @@ function Write.run(
 		-- stored over the data the store holds.
 		const good = session.good
 		const broken = if schema and good then Schema.check(schema, good.play) else nil
-		if good and broken == nil and good.text ~= session.storedText then
+		local wiped = false
+		if good and broken == nil and context.wipeGuard == "block" and force ~= true and plan.write == plan.version then
+			wiped = WipeGuard.check(profile.LastSavedData, good.play, good.size, session.storedSize, schema) ~= nil
+		end
+		if good and broken == nil and not wiped and good.text ~= session.storedText then
 			snapshot, consumed, receipts, data = good.play, good.consumed, good.receipts, good.data
 			encoded = { text = good.text, size = good.size, hasBuffer = good.hasBuffer } :: Validate.Encoded
 			changed = encoded.text == nil or encoded.text ~= session.storedText
@@ -171,7 +183,12 @@ function Write.run(
 		-- messages do not wait: their removal must be written with their effect. An idempotent edit's
 		-- id is written too, even when the edit left the data as it was.
 		const spacing = encoded.size * 60 / context.config.writeBytesPerMinute
-		const urgent = next(consumed) ~= nil or newReceipt or once ~= nil or session.clearJournal
+		const urgent = next(consumed) ~= nil
+			or newReceipt
+			or once ~= nil
+			or forgetting ~= nil
+			or session.uncertain
+			or session.clearJournal
 		if not automatic or urgent or clock.now() - session.lastDataWrite >= spacing then
 			data, problem = Codec.pack(context.services.codec, context.compress, storable, encoded)
 			if problem and problem ~= session.lastProblem then
@@ -189,6 +206,7 @@ function Write.run(
 		consumed = if data ~= nil then consumed else nil,
 		receipts = if data ~= nil then receipts else nil,
 		once = if data ~= nil then once else nil,
+		forgetOnce = if data ~= nil then forgetting else nil,
 		schemaVersion = if data ~= nil then plan.write else nil,
 		memory = context.beating ~= nil and context.beating(),
 		snap = session.snapSeq,
@@ -212,11 +230,18 @@ function Write.run(
 	session.lastWrite = clock.now()
 	if not ok then
 		context.report(session.key, `save failed: {err}`, "save")
+		-- A failed write may still have landed: what the store holds is no longer what we thought.
+		Snapshots.forget(session)
 		return "failed"
 	end
 	const result = outcome :: Lock.Save
 	if result.kind == "lost" then
 		return "lost"
+	end
+	if forgetting ~= nil and data ~= nil and result.kind == "saved" then
+		for _, id in forgetting do
+			session.forgetOnce[id] = nil
+		end
 	end
 	if payload.journal == false then
 		session.clearJournal = false
@@ -238,7 +263,13 @@ function Write.run(
 		elseif Codec.packed(result.record.Data) then profile.LastSavedData
 		else result.record.Data
 	profile.LastSavedData = Record.copy(saved)
-	profile.onSaved:fire(Record.copy(saved))
+	const handed = not release and result.handOver
+	const stored = (data ~= nil and not fellBack)
+		or (data == nil and encoded ~= nil and not changed and next(consumed) == nil and not newReceipt)
+	const accepted = not blocked and (release or handed or stored)
+	if accepted then
+		profile.onSaved:fire(Record.copy(saved))
+	end
 	if context.stored then
 		context.stored(session.key, saved, release)
 	end
@@ -258,11 +289,9 @@ function Write.run(
 		-- The record's release landed, with the last good data even when this one was refused. A wipe
 		-- held by the guard is not the data the game asked to store, so its answer is false.
 		return if blocked then "refused" else "stored"
-	elseif result.handOver then
+	elseif handed then
 		return "handOver"
 	end
-	const stored = (data ~= nil and not fellBack)
-		or (data == nil and encoded ~= nil and not changed and next(consumed) == nil and not newReceipt)
 	return if stored then "stored" else "refused"
 end
 

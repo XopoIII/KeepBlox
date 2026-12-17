@@ -11,6 +11,7 @@
 --- stays), while a release still ends: the data is frozen, and the store holds the last good copy.
 const Profile = require("./Profile")
 const Types = require("./Types")
+const Undo = require("./Undo")
 const Write = require("./Write")
 
 export type Context = Types.Context
@@ -68,10 +69,13 @@ function Session.save(context: Context, session: Session, automatic: boolean?, f
 	end
 	const joined = session.pending
 	if joined then
+		if force == true then
+			joined.force = true
+		end
 		table.insert(joined.waiters, coroutine.running())
 		return coroutine.yield()
 	end
-	const pending: Pending = { done = false, stored = false, waiters = {} }
+	const pending: Pending = { done = false, stored = false, force = force == true, waiters = {} }
 	session.pending = pending
 	-- All of it runs in the lane's own thread (see Serial), so a caller the game cancels while it
 	-- waits takes neither the shared save nor the answers of those who joined it with it.
@@ -80,7 +84,7 @@ function Session.save(context: Context, session: Session, automatic: boolean?, f
 		if session.pending == pending then
 			session.pending = nil
 		end
-		const ok, outcome = pcall(Write.run, context, session, false, false, nil, force)
+		const ok, outcome = pcall(Write.run, context, session, false, false, nil, pending.force)
 		if ok then
 			recorded(context, session, outcome)
 			answered(session, outcome, false)
@@ -105,47 +109,72 @@ end
 -- A problem an idempotent edit's own function found; `reason` is "error", "refused" or "failed".
 export type EditProblem = { reason: "error" | "refused" | "failed", message: string? }
 
---> Runs `apply` and saves it, once per `id`, inside the session's lane. `undo` puts the data back when
---> `apply` refuses or the save does not land. Returns whether it is stored, whether `apply` ran now,
---> and the problem when it did not.
-function Session.editOnce(
+--> One write inside the session's lane, with the write's outcome recorded and announced. Re-raises
+--> a write that threw after announcing it failed.
+function Session.write(
 	context: Context,
 	session: Session,
-	id: string,
-	at: number,
-	apply: () -> EditProblem?,
-	undo: () -> ()
+	once: { id: string, at: number }?,
+	force: boolean?
+): Write.Result
+	const ok, outcome = pcall(Write.run, context, session, false, false, once, force)
+	if not ok then
+		answered(session, "failed", false)
+		error(outcome, 0)
+	end
+	recorded(context, session, outcome)
+	answered(session, outcome, false)
+	return outcome :: Write.Result
+end
+
+--> Runs `apply` and saves it, once per `once.id` when given, inside the session's lane. The undo
+--> copy is taken inside the lane, so a change made while this waited (a purchase, a save) is not
+--> wiped by an edit that fails. Returns whether it is stored, whether `apply` ran now, and the
+--> problem when it did not.
+function Session.edit(
+	context: Context,
+	session: Session,
+	once: { id: string, at: number }?,
+	apply: () -> EditProblem?
 ): (boolean, boolean, EditProblem?)
 	if not session.active then
 		return false, false, { reason = "failed", message = "the session has ended" }
 	end
 	return session.serial:run(function(): (boolean, boolean, EditProblem?)
-		if not session.active then
+		if not session.active or session.releasing then
 			return false, false, { reason = "failed", message = "the session has ended" }
 		end
-		if session.storedOnce[id] then
+		if once ~= nil and session.storedOnce[once.id] then
 			return true, false, nil
 		end
+		const before = Undo.take(session.profile.Data)
 		const problem = apply()
 		if problem ~= nil then
-			undo()
+			Undo.restore(session.profile.Data, before)
 			return false, false, problem
 		end
-		const ok, outcome = pcall(Write.run, context, session, false, false, { id = id, at = at }, true)
+		const ok, outcome = pcall(Session.write, context, session, once, true)
 		if not ok then
-			if session.active then
-				undo()
+			if session.active and not session.releasing then
+				Undo.restore(session.profile.Data, before)
+				if once ~= nil then
+					session.forgetOnce[once.id] = true
+				end
 			end
 			error(outcome, 0)
 		end
-		recorded(context, session, outcome)
-		answered(session, outcome, false)
 		if outcome == "stored" or outcome == "handOver" then
-			session.storedOnce[id] = true
+			if once ~= nil then
+				session.storedOnce[once.id] = true
+				session.forgetOnce[once.id] = nil
+			end
 			return true, true, nil
 		end
-		if session.active then
-			undo()
+		if session.active and not session.releasing then
+			Undo.restore(session.profile.Data, before)
+			if once ~= nil then
+				session.forgetOnce[once.id] = true
+			end
 		end
 		return false, true, { reason = "failed", message = "the save was not stored" }
 	end)
@@ -166,7 +195,7 @@ function Session.release(context: Context, session: Session, reason: Profile.End
 	end
 	local delay = config.backoffMin
 	while session.active do
-		const outcome = session.serial:run(Write.run, context, session, true, false, nil)
+		const outcome = session.serial:run(Write.run, context, session, true, false, nil, session.releaseForce)
 		answered(session, outcome, true)
 		if outcome == "lost" then
 			Session.finish(context, session, "lost")

@@ -12,6 +12,7 @@
 const Call = require("./Call")
 const ConfigModule = require("./Config")
 const Part = require("./QuantityParts/Part")
+const QuantityTake = require("./QuantityTake")
 const ServicesModule = require("./Services")
 const Shapes = require("./QuantityParts/Shapes")
 
@@ -94,49 +95,7 @@ function Quantity.new(
 				return { ok = false, reason = "closed" }
 			end
 			const services = getServices()
-			const now = services.clock.time()
-			-- A named take scans in order, so a retry meets the part that recorded its id.
-			const start = if (options and options.id) or parts == 1 then 1 else math.random(1, parts)
-			local exists = false
-			local open = false
-			for offset = 0, parts - 1 do
-				const index = ((start + offset - 1) % parts) + 1
-				const ok, answer = withPart(index, function(part: PartState?): (PartState?, TakeResult?)
-					if part == nil then
-						return nil, nil
-					end
-					exists = true
-					if part.closed then
-						return nil, nil
-					end
-					open = true
-					Part.prune(part, now)
-					const id = options and options.id
-					if id and Part.seen(part, id) then
-						return nil, { ok = true, took = { part = index }, applied = false }
-					end
-					if part.free < count then
-						return nil, nil
-					end
-					part.free -= count
-					part.sold += count
-					if id then
-						Part.note(part, id, now)
-					end
-					return part, { ok = true, took = { part = index }, applied = true }
-				end)
-				if not ok then
-					return { ok = false, reason = "failed" }
-				elseif answer ~= nil then
-					return answer
-				end
-			end
-			if not exists then
-				return { ok = false, reason = "missing" }
-			elseif not open then
-				return { ok = false, reason = "closed" }
-			end
-			return { ok = false, reason = "short" }
+			return QuantityTake.run(declaration, parts, withPart :: any, services.clock.time(), count, options)
 		end,
 		hold = function(_: Quantity, count: number, seconds: number): (boolean, HoldHandle | Failure)
 			assert(
@@ -204,7 +163,7 @@ function Quantity.new(
 				table.remove(part.holds, index)
 				part.sold += found.count
 				if id then
-					Part.note(part, id, now)
+					Part.note(part, id, now, declaration.history)
 				end
 				return part, nil
 			end)
@@ -242,14 +201,17 @@ function Quantity.new(
 			if declaration.mode ~= "Open" or declaration.closed then
 				return false, "closed"
 			end
-			const ok = withPart(1, function(part: PartState?): (PartState?, Failure?)
+			const ok, answer = withPart(1, function(part: PartState?): (PartState?, Failure?)
 				if part == nil or part.closed then
 					return nil, "missing"
 				end
 				part.free += count
 				return part, nil
 			end)
-			return ok, if ok then nil else "failed"
+			if not ok then
+				return false, "failed"
+			end
+			return answer == nil, answer
 		end,
 		close = function(_: Quantity): (boolean, Failure?)
 			const services = getServices()

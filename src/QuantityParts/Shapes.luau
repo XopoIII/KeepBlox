@@ -12,6 +12,8 @@ export type Declaration = {
 	stock: number?,
 	--> Refuse Open and Take in this build (a closed quantity is not restocked; declare a new name).
 	closed: boolean?,
+	--> How many take ids each part remembers. Nil keeps every id; 100 keeps the newest 100 only.
+	history: number?,
 }
 
 export type Failure = "missing" | "closed" | "short" | "expired" | "failed"

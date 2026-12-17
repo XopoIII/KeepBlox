@@ -31,9 +31,10 @@ is not a function.
 
 ## The change
 
-`change(dataA, dataB)` receives the two profiles' live `Data` tables and changes them in place, as
-any other game code does. KeepBlox copies both first. When `change` throws, both tables are put back
-to those copies and the result is `{ ok = false, reason = "error", message = ... }`.
+`change(dataA, dataB)` receives the two profiles' live `Data` tables, in the order the caller named
+the keys, and changes them in place, as any other game code does. KeepBlox copies both first. When
+`change` throws, both tables are put back to those copies and the result is
+`{ ok = false, reason = "error", message = ... }`.
 
 After `change` returns, both results are checked as a save checks them: every value must be storable,
 and a store with a schema checks the schema. A refusal puts both tables back and returns
@@ -67,9 +68,10 @@ end
 ```
 
 The id is the record's key in `"<store>__trades"`. A retry that finds it `"done"` answers
-`{ ok = true, applied = false }` without touching the profiles. A record still `"open"` or
-`"aborted"` answers `"failed"`: let the profiles settle it on their next load before retrying with a
-new id.
+`{ ok = true, applied = false }` without touching the profiles. The id names a transaction on a set of
+keys: the same keys in a different order are the same transaction, while another set of keys with
+that id fails with `"the id names another transaction"`. A record still `"open"` or `"aborted"`
+answers `"failed"`: let the profiles settle it on their next load before retrying with a new id.
 
 ## The commit
 
