@@ -149,6 +149,7 @@ function Enter.session(
 		context = context,
 		active = true,
 		releasing = false,
+		granting = false,
 		uncertain = false,
 		storedText = if encoded then encoded.text else "",
 		storedCopy = nil,

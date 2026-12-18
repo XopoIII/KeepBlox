@@ -31,7 +31,7 @@ MarketplaceService.ProcessReceipt = KeepBlox.processReceipt(store, {
 | Option | Meaning |
 |---|---|
 | `keyFor` | `function(userId) -> string`: the profile key of a player. |
-| `products` | A table from product id to its grant, `function(profile, receipt)`. A grant changes `profile.Data` and must not yield. |
+| `products` | A table from product id to its grant, `function(profile, receipt)`. A grant changes `profile.Data` and returns without yielding. |
 | `history` | How many receipt ids a profile remembers. Default 100; Roblox never retries a very old purchase. |
 
 `store:receipts(options)` takes the same options and returns a callback that answers with the decision's
@@ -63,6 +63,10 @@ What happens in each case:
   player gets the product exactly once.
 - **The data cannot be stored** (it breaks the schema, or holds a bad value): the save stores nothing,
   so the purchase is not reported granted.
+- **The grant yields** (`profile:save()`, `profile:release()`, `task.wait`, an edit, a trade or another
+  receipt handler): it is stopped at its first yield and cancelled, its changes are rolled back, the
+  handler answers `NotProcessedYet` at once, and `store.onError` names the call. Anything the grant
+  changed outside the profile is not undone.
 - **An unknown product id,** or a grant that throws: `NotProcessedYet`, and `store.onError` says why.
 
 When a server crashes after a beat, the next server stores the MemoryStore snapshot of the profile
@@ -70,9 +74,10 @@ together with the receipt ids granted into it, so a purchase in that snapshot is
 ([How it works](/KeepBlox/guides/how-it-works/)).
 
 <Aside type="caution">
-Grant only by changing `profile.Data`. Anything a grant does outside the profile (a badge, a message to
-another service, an item in another store) is not undone if the save fails, and may happen again on the
-retry.
+Grant only by changing `profile.Data`, and return without yielding: do not call `profile:save()` or
+`profile:release()` inside a grant. Anything a grant does outside the profile (a badge, a message to
+another service, an item in another store) is not undone if the save fails or the grant yields, and may
+happen again on the retry.
 </Aside>
 
 ## Why a lost session cannot grant twice
@@ -90,3 +95,7 @@ against a frozen table errors instead of changing a copy. Only the server that h
 - `tests/unit/Receipts.luau`: "Receipts: an unknown product is not granted, and says why"
 - `tests/unit/Receipts.luau`: "Receipts: the history keeps the newest ids only"
 - `tests/unit/Snapshot.luau`: "Snapshot: a purchase granted into it is not granted again after the crash"
+- `tests/unit/Issue74Receipts.luau`: "Issue74: profile:save() inside a grant fails clearly, and the profile goes on"
+- `tests/unit/Issue74Receipts.luau`: "Issue74: a grant that waits is stopped at its yield, and a change made meanwhile is kept"
+- `tests/unit/Issue74Receipts.luau`: "Issue74: profile:release() inside a grant leaves the session alive"
+- `tests/unit/Issue74Receipts.luau`: "Issue74: a grant cannot start an edit, a trade or another receipt"

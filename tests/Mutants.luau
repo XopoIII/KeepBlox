@@ -288,6 +288,7 @@ for _, more in
 		require("./MutantsReleaseLanded"), -- a release whose earlier try landed unanswered (0.9.6)
 		require("./MutantsNewFeatures"), -- losses, save answers, named edits, transactions and quantities
 		require("./MutantsIssue71"), -- trade order, failed-write memory, wipe guard snapshots and options
+		require("./MutantsIssue74"), -- a purchase grant that yields is stopped, cancelled and rolled back
 	} :: { { Mutant } }
 do
 	for _, mutant in more do

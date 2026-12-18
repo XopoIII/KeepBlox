@@ -3,6 +3,21 @@
 Every release is listed here, newest first. The format follows Keep a Changelog, and versions follow
 semantic versioning.
 
+## 0.12.4 - 2026-12-18
+
+A correctness release for purchases. The record format is unchanged, so a rollout is safe in both
+directions.
+
+### Fixed
+
+- **A purchase grant that yields is stopped instead of hanging the profile or losing changes.** A
+  grant now runs in its own thread inside the session's write lane. One that yields (it calls
+  `profile:save()` or `profile:release()`, waits, or starts an edit, a trade or another receipt) is
+  cancelled at its first yield, its changes are rolled back, the handler answers `NotProcessedYet` at
+  once, and `store.onError` reports it with kind `"receipt"`. Calls that would queue work in the
+  session fail clearly while the grant runs, so the profile stays active and saves and releases
+  normally afterwards.
+
 ## 0.12.3 - 2026-12-17
 
 A correctness release for trades, purchases, edits, failed writes, the wipe guard and limited items.

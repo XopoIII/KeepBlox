@@ -47,6 +47,8 @@ export type Session = {
 	--> True from the moment a release begins: the data is frozen then, so the final save holds every
 	--> change the game made.
 	releasing: boolean,
+	--> True while a purchase grant runs: a grant that yields is stopped and answered `NotProcessedYet`.
+	granting: boolean,
 	--> What the session last stored is known; false after a failed write, which may have landed, so
 	--> the next write stores the data again (see Write, Snapshots).
 	uncertain: boolean,

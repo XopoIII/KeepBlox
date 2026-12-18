@@ -206,7 +206,7 @@ end)
 | `"wipe"` | A save removed a top-level key or collapsed the data, and the wipe guard reported it. |
 | `"quarantine"` | The stored value is not a profile: it was copied to `<store>__quarantine` and left untouched. |
 | `"leaderboard"` | A leaderboard's read function threw, or its ordered data store was not written. |
-| `"receipt"` | A purchase has no grant, or its grant threw; it is answered `NotProcessedYet`. |
+| `"receipt"` | A purchase has no grant, or its grant threw or yielded; it is answered `NotProcessedYet`. |
 | `"message"` | A message was refused (the queue is full, or the key is not a profile) or not sent, or a message handler threw. |
 | `"import"` | A read from the library being moved from failed, and is tried again. |
 | `"studio"` | Studio keeps the data in memory, or could not read a live profile to copy. |
@@ -302,8 +302,10 @@ store:receipts(options: ReceiptOptions): (receipt) -> "PurchaseGranted" | "NotPr
 ```
 
 A `ProcessReceipt` callback for this store that answers with the decision's name. `options` holds
-`keyFor(userId)`, `products` (product id to a grant function that changes `profile.Data` and does not
-yield), and `history` (how many receipt ids a profile remembers, default 100).
+`keyFor(userId)`, `products` (product id to a grant function that changes `profile.Data` and returns
+without yielding), and `history` (how many receipt ids a profile remembers, default 100). A grant that
+yields is stopped and cancelled, its changes are rolled back, the callback answers `NotProcessedYet`,
+and `onError` reports it with kind `"receipt"`.
 `KeepBlox.processReceipt` wraps it. See [Purchases](/KeepBlox/guides/purchases/).
 
 ### versions

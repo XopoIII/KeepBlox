@@ -17,7 +17,7 @@
 --- | `"wipe"` | A save removed a top-level key or collapsed the data, and the wipe guard reported it |
 --- | `"quarantine"` | The stored value is not a profile: it was copied aside and left untouched |
 --- | `"leaderboard"` | A leaderboard's read function threw, or its ordered data store was not written |
---- | `"receipt"` | A purchase has no grant, or its grant threw; it is answered `NotProcessedYet` |
+--- | `"receipt"` | A purchase has no grant, or its grant threw or yielded; it is answered `NotProcessedYet` |
 --- | `"message"` | A message was refused or not sent, or a message handler threw |
 --- | `"import"` | A read from the library being moved from failed, and is tried again |
 --- | `"studio"` | Studio keeps the data in memory, or could not read a live profile to copy |

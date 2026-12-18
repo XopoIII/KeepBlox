@@ -267,6 +267,9 @@ after that write succeeded. See [Purchases](/KeepBlox/guides/purchases/).
 - `tests/unit/Receipts.luau`: "Receipts: a crash before the save loses the grant with its id; the next session grants once"
 - `tests/unit/Receipts.luau`: "Receipts: data that cannot be stored means the purchase is not granted"
 - `tests/unit/Snapshot.luau`: "Snapshot: a purchase granted into it is not granted again after the crash"
+- `tests/unit/Issue74Receipts.luau`: "Issue74: profile:save() inside a grant fails clearly, and the profile goes on"
+- `tests/unit/Issue74Receipts.luau`: "Issue74: a grant that waits is stopped at its yield, and a change made meanwhile is kept"
+- `tests/unit/Issue74Receipts.luau`: "Issue74: profile:release() inside a grant leaves the session alive"
 
 ## Shutdown finishes within the deadline
 
