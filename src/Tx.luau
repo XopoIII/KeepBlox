@@ -64,6 +64,11 @@ function Tx.run(
 		end
 		table.insert(ordered, session)
 	end
+	for _, session in ordered do
+		if session.granting then
+			error("a purchase grant must not yield (it called store:trade() or store:tx())", 0)
+		end
+	end
 	-- Lanes are taken in key order; the callback sees the profiles in the order the caller named them.
 	const locks = table.clone(ordered)
 	table.sort(locks, function(a: Session.Session, b: Session.Session): boolean

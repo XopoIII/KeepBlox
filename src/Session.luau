@@ -58,6 +58,9 @@ end
 --> `automatic` save (a renewal) may leave changed data for later, to keep a large profile inside the
 --> key's write throughput.
 function Session.save(context: Context, session: Session, automatic: boolean?, force: boolean?): boolean
+	if session.granting then
+		error("a purchase grant must not yield (it called profile:save())", 0)
+	end
 	if not session.active then
 		return false
 	end
@@ -137,6 +140,9 @@ function Session.edit(
 	once: { id: string, at: number }?,
 	apply: () -> EditProblem?
 ): (boolean, boolean, EditProblem?)
+	if session.granting then
+		error("a purchase grant must not yield (it called store:edit())", 0)
+	end
 	if not session.active then
 		return false, false, { reason = "failed", message = "the session has ended" }
 	end
@@ -184,6 +190,9 @@ end
 --> turns out to be owned elsewhere, or shutdown runs out of time. Data the store refuses does not
 --> hold the release: the data is frozen, so it cannot become storable, and the last good save stays.
 function Session.release(context: Context, session: Session, reason: Profile.EndReason)
+	if session.granting then
+		error("a purchase grant must not yield (it called profile:release())", 0)
+	end
 	const clock = context.services.clock
 	const config = context.config
 	if session.active and not session.releasing then
