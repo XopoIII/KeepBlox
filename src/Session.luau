@@ -20,6 +20,13 @@ export type Pending = Types.Pending
 
 const Session = {}
 
+const function noted(context: Context, operation: string, outcome: string, started: number)
+	const metrics = context.metrics
+	if metrics ~= nil then
+		metrics:observe(operation, outcome, context.services.clock.now() - started)
+	end
+end
+
 --> Ends `session` for `reason`: it stops writing, its data is frozen, and the game is told.
 function Session.finish(context: Context, session: Session, reason: Profile.EndReason)
 	if not session.active then
@@ -61,13 +68,16 @@ function Session.save(context: Context, session: Session, automatic: boolean?, f
 	if session.granting then
 		error("a purchase grant must not yield (it called profile:save())", 0)
 	end
+	const started = context.services.clock.now()
 	if not session.active then
+		noted(context, "save", "refused", started)
 		return false
 	end
 	if automatic == true then
 		const outcome = session.serial:run(Write.run, context, session, false, true, nil)
 		recorded(context, session, outcome)
 		answered(session, outcome, false)
+		noted(context, "save", outcome, started)
 		return outcome == "stored"
 	end
 	const joined = session.pending
@@ -91,8 +101,10 @@ function Session.save(context: Context, session: Session, automatic: boolean?, f
 		if ok then
 			recorded(context, session, outcome)
 			answered(session, outcome, false)
+			noted(context, "save", outcome, started)
 		else
 			answered(session, "failed", false)
+			noted(context, "save", "failed", started)
 		end
 		pending.done = true
 		pending.stored = ok and (outcome == "stored" or outcome == "handOver")
@@ -193,6 +205,7 @@ function Session.release(context: Context, session: Session, reason: Profile.End
 	if session.granting then
 		error("a purchase grant must not yield (it called profile:release())", 0)
 	end
+	const started = context.services.clock.now()
 	const clock = context.services.clock
 	const config = context.config
 	if session.active and not session.releasing then
@@ -208,9 +221,11 @@ function Session.release(context: Context, session: Session, reason: Profile.End
 		answered(session, outcome, true)
 		if outcome == "lost" then
 			Session.finish(context, session, "lost")
+			noted(context, "release", "lost", started)
 			return
 		elseif outcome == "stored" or outcome == "refused" then
 			Session.finish(context, session, reason)
+			noted(context, "release", "released", started)
 			return
 		end
 		clock.wait(delay)

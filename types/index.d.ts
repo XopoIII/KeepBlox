@@ -166,6 +166,38 @@ declare namespace KeepBlox {
 		value: number;
 	}
 
+	interface MetricsPercentiles {
+		count: number;
+		window: number;
+		p50?: number;
+		p90?: number;
+		p99?: number;
+		max?: number;
+	}
+
+	interface MetricsHealth {
+		state: "healthy" | "degraded" | "outage";
+		recentServiceErrors: number;
+		windowSeconds: number;
+	}
+
+	interface MetricsBudget {
+		dataStore: Record<string, number>;
+		memoryStore: { available: boolean; values?: Record<string, number> };
+	}
+
+	/** Counters, bounded duration percentiles, profile sizes, service health and budgets. */
+	interface MetricsSnapshot {
+		loads: { total: number; ok: number; failed: number; byReason: Record<string, number> };
+		saves: { total: number; stored: number; refused: number; failed: number; lost: number; handOver: number };
+		releases: { total: number; released: number; lost: number; failed: number };
+		errors: Partial<Record<ErrorKind, number>>;
+		durations: { load: MetricsPercentiles; save: MetricsPercentiles; release: MetricsPercentiles };
+		profiles: { open: number; lastSize: number; maxSize: number };
+		health: MetricsHealth;
+		budget: MetricsBudget;
+	}
+
 	interface Store<T extends object> {
 		readonly name: string;
 		readonly onError: Signal<[key: string, message: string, kind: ErrorKind]>;
@@ -186,6 +218,7 @@ declare namespace KeepBlox {
 		leaderboardAbove(name: string, value: number, query?: LeaderboardQuery): LeaderboardEntry | undefined;
 		/** The current period of a leaderboard with a period, by this server's clock. */
 		leaderboardPeriod(name: string): number | undefined;
+		metrics(): MetricsSnapshot;
 	}
 
 	interface LeaderboardQuery {

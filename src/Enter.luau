@@ -211,6 +211,9 @@ function Enter.session(
 		base = nil :: Types.Base?,
 	}
 	if encoded then
+		if context.metrics then
+			context.metrics:size(encoded.size)
+		end
 		Snapshots.stored(context, session, encoded, record.Data, record.Data)
 	end
 	listener.session = session

@@ -77,7 +77,8 @@ fail (`tests/Mutate.luau`), and the save check is fuzzed against the store's enc
   typed accessor (`profile:accessor()`) whose path writes clamp or reject per field and refuse invalid
   UTF-8 at once.
 - Save outcomes: `onSaveAnswered` says whether every save landed, and why not, with the release's final
-  save marked.
+  save marked. `store:metrics()` adds counters, bounded duration percentiles, profile sizes, service
+  health and DataStore/MemoryStore budget snapshots for dashboards and alerts.
 - Idempotent edits by id (`features = { idempotency = true }`), applied once even when a retry lands
   late or two calls with the same id race.
 - Releases you can roll back: migrations with a way back (`{ up, down }`) and `writeVersion`, so the

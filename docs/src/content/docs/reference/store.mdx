@@ -96,6 +96,7 @@ The module exports the types of everything above, for annotating a game's own co
 | `KeepBlox.SharedStore`, `KeepBlox.SharedOptions` | A shared store, and the options `KeepBlox.shared` takes. |
 | `KeepBlox.Profile<T>`, `KeepBlox.EndReason`, `KeepBlox.SaveOutcome` | A profile, what its `onEnded` fires with, and what one save did for `onSaveAnswered`. |
 | `KeepBlox.Accessor<T>` | Typed access to an open profile's data over its schema (`profile:accessor()`). |
+| `KeepBlox.MetricsSnapshot` | Counters, bounded duration percentiles, profile sizes, health and request budgets (`store:metrics()`). |
 | `KeepBlox.LoadOptions`, `KeepBlox.LoadResult<T>`, `KeepBlox.LoadFailure` | What `store:load` takes and answers, and the `reason` of a failure. |
 | `KeepBlox.Losses`, `KeepBlox.RestoreOptions` | What a `reportLosses` edit or restore answers, and the options `store:restore` takes. |
 | `KeepBlox.Quantity`, `KeepBlox.QuantityDeclaration` | A limited stock, and what `quantities` declares. |
@@ -186,6 +187,37 @@ store.name: string
 ```
 
 The store's name, as passed to `KeepBlox.store`.
+
+### metrics
+
+```lua
+store:metrics(): KeepBlox.MetricsSnapshot
+```
+
+A snapshot for dashboards and alerts, cheap enough to call on a timer:
+
+```lua
+const m = store:metrics()
+print(m.health.state, m.loads.total, m.saves.stored, m.durations.save.p99)
+```
+
+- `loads`, `saves`, `releases`: totals and outcomes (`loads.byReason` counts load failure reasons).
+- `errors`: counts by the `onError` kind (`save`, `load`, `refused`, ...), all copy-safe.
+- `durations.load` / `.save` / `.release`: `p50`, `p90`, `p99`, `max` and `count` over the newest 256
+  samples (`window = 256`), so memory stays bounded. Counts keep counting past the window.
+- `profiles`: `open` sessions, `lastSize` and `maxSize` in stored bytes.
+- `health`: `state` is `"healthy"`, `"degraded"` (at least 2 service errors in the last 120 s) or
+  `"outage"` (at least 5). Rising uses those thresholds; recovery goes through `degraded` and needs
+  the old errors to age out (`windowSeconds = 120`), so a flickering service does not vibrate the
+  state. `recentServiceErrors` is the count in the window. `refused`, `repair`, `wipe`, `quarantine`,
+  `receipt`, `message`, `leaderboard`, `schedule` and `tally` errors count in `errors` but do not move
+  service health; `save`, `load`, `release`, `snapshot` and `import` do.
+- `budget.dataStore`: `GetRequestBudgetForRequestType` for every standard/ordered request type.
+  `budget.memoryStore` is `{ available = false }` because Roblox's `MemoryStoreService` exposes no
+  budget query in the current API; if a service bundle provides
+  `GetRequestBudgetForRequestType(requestType)`, its values are reported with `available = true`.
+- A returned snapshot is a fresh copy; mutating it does not affect later calls. No per-key state is
+  kept by metrics beyond the open-session count.
 
 ### onError
 

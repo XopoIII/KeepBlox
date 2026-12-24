@@ -15,6 +15,7 @@ const Config = require("./Config")
 const Datatype = require("./Datatype")
 const Edit = require("./Edit")
 const Features = require("./Features")
+const Metrics = require("./Metrics")
 const Migrate = require("./Migrate")
 const Open = require("./Open")
 const Opening = require("./Opening")
@@ -76,7 +77,9 @@ function Store.new(name: string, options: Options): Store
 	)
 	const origin = options.services or require("./RobloxServices").build()
 	const onError: Signal.Signal<string, string, Report.ErrorKind> = Signal.new(origin.clock.spawn)
+	const metrics = Metrics.new(origin.clock)
 	const function report(key: string, message: string, kind: Report.ErrorKind)
+		metrics:error(kind)
 		onError:fire(key, message, kind)
 	end
 	-- Studio may put the store in memory: at once (an unpublished place), or after the read its first
@@ -99,6 +102,7 @@ function Store.new(name: string, options: Options): Store
 		closing = function(): boolean
 			return closing
 		end,
+		metrics = metrics,
 		forget = function(session: Session.Session)
 			ended[session.key] = session.loadCount
 			if sessions[session.key] == session then
@@ -188,7 +192,10 @@ function Store.new(name: string, options: Options): Store
 		name = name,
 		onError = onError,
 		load = function(_: Store, key: string, loadOptions: LoadOptions?): LoadResult
-			return Open.load(state, key, loadOptions)
+			const started = origin.clock.now()
+			const result = Open.load(state, key, loadOptions)
+			metrics:observe("load", if result.ok then "ok" else (result :: any).reason, origin.clock.now() - started)
+			return result
 		end,
 		message = function(_: Store, key: string, message: { [any]: any }): Send.Result
 			return Send.message(internals, key, message)
@@ -261,6 +268,13 @@ function Store.new(name: string, options: Options): Store
 				open[key] = session.profile
 			end
 			return open
+		end,
+		metrics = function(_: Store): Metrics.Snapshot
+			local open = 0
+			for _ in sessions do
+				open += 1
+			end
+			return metrics:snapshot(base.services, open)
 		end,
 	}
 end

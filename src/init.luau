@@ -28,6 +28,7 @@ const AccessorModule = require("@self/Accessor")
 const Config = require("@self/Config")
 const Importers = require("@self/Importers")
 const LossesModule = require("@self/Losses")
+const MetricsModule = require("@self/Metrics")
 const Migrate = require("@self/Migrate")
 const Profile = require("@self/Profile")
 const Quantity = require("@self/Quantity")
@@ -82,6 +83,8 @@ export type Losses = LossesModule.Losses
 export type RestoreOptions = Store.RestoreOptions
 --> What a problem `onError` reports is about: one word of a fixed list, never a key or an id (see Report).
 export type ErrorKind = Report.ErrorKind
+--> What `store:metrics()` answers: counters, bounded percentiles, health and budgets.
+export type MetricsSnapshot = MetricsModule.Snapshot
 --> A purchase as `MarketplaceService.ProcessReceipt` hands it over, what `store:receipts` and
 --> `KeepBlox.processReceipt` take, and the name of the decision `store:receipts` answers with.
 export type Receipt = Receipts.Receipt

@@ -1,8 +1,7 @@
 --!strict
 --- One write of a session: snapshot, checks, fallback snapshot and lock-guarded call (see Session).
 --- Results: "stored", "refused" (last good stays), "failed", "lost" or "handOver". Data is checked before
---- every write; a bad value never blocks the session, its hand-over or release (the "poison" scenario),
---- and the error names its path.
+--- every write; a bad value never blocks a session, hand-over or release; errors name their path.
 const Call = require("./Call")
 const Codec = require("./Codec")
 const Datatype = require("./Datatype")
@@ -248,6 +247,9 @@ function Write.run(
 	end
 	if data ~= nil and encoded then
 		Snapshots.stored(context, session, encoded, data, storable)
+		if context.metrics then
+			context.metrics:size(encoded.size)
+		end
 		session.lastDataWrite = clock.now()
 	end
 	if data ~= nil then

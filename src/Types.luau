@@ -3,6 +3,7 @@
 const Codec = require("./Codec")
 const Config = require("./Config")
 const Inbox = require("./Inbox")
+const Metrics = require("./Metrics")
 const Migrate = require("./Migrate")
 const Profile = require("./Profile")
 const Record = require("./Record")
@@ -36,6 +37,8 @@ export type Context = {
 	shard: Shards.Options?,
 	--> Pack schema-declared Roblox datatype fields into buffers (see Datatype). Needs a schema.
 	datatypes: boolean?,
+	--> Counters, durations, health and budget snapshot for `store:metrics()`.
+	metrics: Metrics.Metrics?,
 	--> This server's MemoryStore beat is landing (see Lease); every write tells newcomers so.
 	beating: (() -> boolean)?,
 	--> A load's: the time (`clock.now()`) it must answer by, one deadline for all its steps (see Open).

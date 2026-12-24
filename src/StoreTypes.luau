@@ -6,6 +6,7 @@ const Config = require("./Config")
 const Edit = require("./Edit")
 const Features = require("./Features")
 const Import = require("./Import")
+const Metrics = require("./Metrics")
 const Migrate = require("./Migrate")
 const Open = require("./Open")
 const Profile = require("./Profile")
@@ -79,6 +80,7 @@ export type LoadOptions = Open.LoadOptions
 export type LoadResult<T = any> = Open.LoadResult<T>
 export type LoadFailure = Open.Failure
 export type RestoreOptions = Versions.RestoreOptions
+export type MetricsSnapshot = Metrics.Snapshot
 
 --> `T` is the shape of the profiles' data: `Store` alone is a store of `any`.
 export type Store<T = any> = {
@@ -123,6 +125,8 @@ export type Store<T = any> = {
 	leaderboardAbove: (self: Store<T>, name: string, value: number, query: Boards.Query?) -> Boards.Entry?,
 	--> The current period of a leaderboard with a period, by this server's clock; nil without one.
 	leaderboardPeriod: (self: Store<T>, name: string) -> number?,
+	--> Counters, duration percentiles over a bounded window, service health and request budgets.
+	metrics: (self: Store<T>) -> Metrics.Snapshot,
 }
 
 return {}

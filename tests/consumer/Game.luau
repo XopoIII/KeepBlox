@@ -255,6 +255,9 @@ end)
 typed:trade("u_1", "u_2", function(a: PlayerData, b: PlayerData)
 	a.coins, b.coins = b.coins, a.coins
 end)
+const metrics: KeepBlox.MetricsSnapshot = typed:metrics()
+const health: "healthy" | "degraded" | "outage" = metrics.health.state
+print(metrics.loads.total, metrics.saves.stored, metrics.durations.save.p99, health)
 -- A purchase handler may name the shape too.
 const DT_SCHEMA = KeepBlox.schema.record({
 	position = KeepBlox.schema.vector3(),
