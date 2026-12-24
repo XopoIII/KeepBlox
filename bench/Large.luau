@@ -9,6 +9,7 @@
 const Adapter = require("@sim/Adapter")
 const Encoding = require("@fakes/Encoding")
 const KeepBloxAdapter = require("@sim/KeepBloxAdapter")
+const LargeShards = require("./LargeShards")
 const LyraAdapter = require("./adapters/LyraAdapter")
 const ProfileStoreAdapter = require("@sim/ProfileStoreAdapter")
 const RobloxEnv = require("@sim/RobloxEnv")
@@ -229,6 +230,23 @@ const function main()
 			)
 			print(`{entry.name} {outcome.payload}: {stored} ({outcome.errorText or "no errors"})`)
 		end
+	end
+	local random = noise()
+	table.insert(lines, "")
+	table.insert(lines, "## Sharded failure and cleanup checks")
+	table.insert(lines, "")
+	table.insert(
+		lines,
+		"KeepBlox with `compress` and `shard` on the 6 MiB random payload: the first save commits, then one"
+			.. " failure or crash is injected and a second server loads the key. *Saved as expected* means the"
+			.. " save answered as the case requires and the main key was left or committed accordingly."
+	)
+	table.insert(lines, "")
+	table.insert(lines, "| Scenario | Saved as expected | Reloaded on B | Byte for byte | What happened to shards |")
+	table.insert(lines, "|---|---|---|---|---|")
+	for _, row in LargeShards.rows(random, "Z" .. string.sub(random, 2)) do
+		table.insert(lines, row)
+		print(`sharded: {row}`)
 	end
 	fs.writeFile("bench/Large.md", table.concat(lines, "\n") .. "\n")
 	print("wrote bench/Large.md")
