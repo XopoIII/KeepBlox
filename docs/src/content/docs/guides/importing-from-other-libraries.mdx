@@ -1,6 +1,6 @@
 ---
 title: Importing from other libraries
-description: Move players' data from DocumentService, Lapis, DataKeep, DataStore2, Suphi's DataStore Module or any other library, one key at a time on its first KeepBlox load.
+description: Move players' data from DocumentService, Lapis, DataKeep, DataStore2, Suphi's DataStore Module, Lyra or any other library, one key at a time on its first KeepBlox load.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -139,6 +139,32 @@ DataStore2 keys data by user id, so it needs two more options:
 
 DataStore2 keeps no lock, so the importer cannot tell whether an old server still plays the key.
 
+### Lyra
+
+```lua
+import = KeepBlox.importers.Lyra({
+	store = "PlayerData", -- Lyra's `name`, not a plain DataStore name
+	key = function(key)
+		return tostring(tonumber(key:sub(3))) -- "u_123" -> "123" (Lyra's user id key)
+	end,
+})
+```
+
+Lyra stores a record in `lyra/records/<store>` under the user id string as
+`{ appliedMigrations, file, orphanedFiles }`. A direct file holds `data`; a large file holds
+`{ shard, count }` and its chunks are in `lyra/shards/<store>` as `<shard>-<index>` (a buffer
+JSON-encoded twice). The file data is a transaction envelope `{ committedData, txId?, txPatch? }`;
+the importer reads the marker in `lyra/tx/<store>`: an absent marker means the patch is applied
+(committed), a `false` marker keeps `committedData` (pending or rolled back). Lyra's lock is a
+MemoryStore HashMap entry in `lyra/locks/<store>`; while it is there the old session owns the key, so
+the load waits for it like any old lock, and `store:load(key, { steal = true })` ignores it.
+`store` is required; `key` defaults to the same key. `convert` and `fromVersion` work as for every
+importer. Lyra's own `appliedMigrations` names are not translated: the committed data is taken as
+stored, and KeepBlox migrations run on it from 0 unless `fromVersion` says otherwise.
+
+`bench/ImportCheck.luau` lets the real Lyra library save a profile in the simulator and checks that
+KeepBlox's importer loads the same data.
+
 ### Suphi's DataStore Module
 
 ```lua
@@ -189,15 +215,19 @@ plays the key and will save over the data it just imported. Shut every old serve
 KeepBlox server imports: publish, then use "Migrate to latest update" or restart all servers.
 </Aside>
 
-For DocumentService, Lapis and DataKeep the old lock is honoured, so old and new servers can overlap: a
-KeepBlox server waits for the old one to finish the player's last session, then imports it. Switching
-back is still possible because the old value is never written, but play made on KeepBlox is not in it.
+For DocumentService, Lapis, DataKeep and Lyra the old lock is honoured, so old and new servers can
+overlap: a KeepBlox server waits for the old one to finish the player's last session, then imports it.
+Switching back is still possible because the old value is never written, but play made on KeepBlox is
+not in it.
 
 ## Specs
 
 - `tests/unit/Import.luau`: "Import: a new key takes the old library's data, and the old value is left as it was"
 - `tests/unit/Import.luau`: "Import: a key the old library still holds is waited on, then taken with its last save"
 - `tests/unit/Import.luau`: "Import: an old lock that never goes fails the load, and nothing is written"
+- `tests/unit/ImportLyra.luau`: "Import Lyra: a sharded file is rebuilt from lyra/shards and decoded twice"
+- `tests/unit/ImportLyra.luau`: "Import Lyra: a committed transaction applies its patch; a pending marker keeps committed data"
+- `tests/unit/ImportLyra.luau`: "Import Lyra: Lyra's MemoryStore lock is waited on, and steal or expiry lets the load through"
 - `tests/unit/Import.luau`: "Import: a failed read of the old store is retried, never taken for a new player"
 - `tests/unit/Import.luau`: "Import: a player the old library never saw starts from the template, at the current version"
 - `tests/unit/Import.luau`: "Import: a key KeepBlox already has never reads the old store"

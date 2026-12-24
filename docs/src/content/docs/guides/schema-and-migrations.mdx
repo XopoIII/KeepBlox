@@ -59,7 +59,9 @@ local store = KeepBlox.store("Profiles", { schema = schema })
 | `S.flags(names, options)` | boolean table `{ [name]: boolean }`, `default` overrides | all `false` |
 | `S.big(options)` | `{ m = mantissa, e = exponent }` past double precision | `{ m = 0, e = 0 }` |
 | `S.timed(item, options)` | `{ value = item, expiresAt = Unix seconds? }` | wrapped item default |
-| `S.derived(item, compute)` | computed from the whole profile data; never stored | absent |
+| `S.derived(item, compute)` | computed from the whole profile data; never stored (alias `S.computed`) | absent |
+| `S.transient(item)` | session-only: in the accessor overlay, never in `profile.Data` or a record | wrapped item default |
+| `S.private(item)` | porting aid from Strata; KeepBlox is server-only, so every saved field is private already | `item`'s default |
 | `S.vector2` / `S.vector3` / `S.color3` / `S.udim2` | packed Roblox datatype (`datatypes = true`) | zero/identity value |
 | `S.numberRange` / `S.datetime` | packed Roblox datatype (`datatypes = true`) | `0..0` / epoch |
 | `S.cframe(options)` | `precision = "quaternion"` (29 B), `"exact"` (49 B), `"axis"` (13 B, position only) | identity |
@@ -80,8 +82,19 @@ that breaks its own rules is refused when the schema is built, so a bad schema f
 a player's session.
 
 `S.timed` values are checked by `Schema.timedActive(node, value, now)` (nil once expired).
-`S.derived` fields are computed from the whole profile data when an accessor reads them; they are
-skipped by defaults and reconciliation, and setting or storing one is refused.
+`S.derived` (also called `S.computed`) fields are computed from the whole profile data when an
+accessor reads them; they are skipped by defaults and reconciliation, and setting or storing one is
+refused.
+
+`S.transient` fields are for session state that must never reach a record (caches, open UI state,
+temporary references). They live in the profile accessor's session overlay: `get`/`set`/`update` on
+their path and `accessor:read()` include them, starting at the field's default each session.
+`profile.Data` and stored records do not contain them, and a transient value put straight into
+`profile.Data` is refused on save (`Data.<field>: transient field cannot be stored`). A transient
+field nested in a record works the same way by its path (`stats.seen`); do not nest one inside
+another transient. `S.private(item)` returns `item` unchanged: data is server-side only and never
+replicated by KeepBlox, so every field is private already — the builder exists to make templates
+ported from Strata read the same.
 
 ## Typed accessor and write-time checks
 

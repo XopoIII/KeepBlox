@@ -1,0 +1,110 @@
+---
+title: Migrating from Scribe
+description: Move a Scribe game's profiles to KeepBlox: Scribe stores ProfileStore-format records, what to do with the _Scribe ledger, packed datatypes and versions, and why there is no Scribe importer.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Scribe stores every profile as a ProfileStore record: a `Data` table with `MetaData`, `GlobalUpdates`,
+`UserIds` and the ProfileStore lock, in the DataStore named by Scribe's `ProfileStoreIndex` under the
+key `ProfileKeyPrefix .. userId`. KeepBlox reads and writes that exact record format, so the first step
+needs no importer and no conversion.
+
+The difference is inside `Data`: Scribe adds a reserved `_Scribe` root (its version, timed values,
+receipt ledger, exchange escrow and other library state) and some game fields may be packed Scribe
+buffers.
+
+## What is stored
+
+| Part | Where | KeepBlox |
+|---|---|---|
+| Game data at the root (`coins`, `inventory`, ...) | `profile.Data` | read as it is |
+| Scribe ledger (receipts, timed, exchange, version) | `profile.Data._Scribe` | kept as an ordinary field unless a migration removes it |
+| Session-only root (`_ScribeSession`) | never saved | absent from records |
+| Packed datatype fields | `profile.Data.<field>` as Scribe buffers | plain buffer fields; not KeepBlox `datatypes = true` buffers |
+| Lock, versions, messages | ProfileStore record | read natively |
+
+There is no `KeepBlox.importers.Scribe`: importers exist for libraries whose stored value is a
+different shape, and Scribe's value is already a KeepBlox-readable profile. An importer would only run
+when copying to another key or store, where `KeepBlox.importers.custom` with a `fetch` that reads the
+Scribe store's `Data` is enough. In place, simply point KeepBlox at the same store and key.
+
+## Moving in place
+
+<Steps>
+
+1. **Point the store at Scribe's DataStore and keys.** Use the same name as Scribe's
+   `ProfileStoreIndex` and the same key (`ProfileKeyPrefix .. userId`). A template store keeps fields
+   the template does not name, so `_Scribe` survives while old Scribe servers are still running; a
+   schema store needs `_Scribe = S.any()` or `open = true` during the rollout.
+
+   ```lua
+   local store = KeepBlox.store("YourScribeStore", {
+       schema = S.record({
+           coins = S.number({ default = 0 }),
+           _Scribe = S.any(), -- keep Scribe's ledger while old servers may still read it
+       }),
+   })
+   ```
+
+2. **Keep `_Scribe` while the rollout lasts.** Old Scribe servers expect their ledger under `_Scribe`;
+   rolling back also keeps working because KeepBlox writes ProfileStore records and preserves
+   unknown fields under `_Scribe`. Once no Scribe server runs, add a migration that removes `_Scribe`
+   (`data._Scribe = nil`) if the game no longer wants those fields.
+
+3. **Map Scribe migrations by hand.** Scribe stores its schema version at `Data._Scribe.Version`;
+   KeepBlox stores its version at `MetaData.KeepBlox.schemaVersion`, and treats a record without one
+   as version 0. KeepBlox migrations are numbered 1..`version`; write a migration 1 that represents
+   Scribe's already-applied shape (a no-op or the same steps Scribe applied) and continue from
+   there, or keep the schema version at 0 and apply only the new steps. Test with
+   `KeepBlox.migrate` before shipping.
+
+4. **Keep Scribe's packed datatype fields as they are or convert them.** Scribe's `Scribe.Vector3`,
+   `Scribe.CFrame` and similar fields are Scribe-format buffers, not Roblox values. A KeepBlox schema
+   `S.vector3()` field rejects them, and `datatypes = true` does not understand them. Either declare
+   such fields as `S.buffer()` until a migration converts each value with Scribe's own `Unpack`, or
+   keep them raw with `S.any()`; after conversion the field can use KeepBlox's datatype builders.
+   Do not turn on `datatypes = true` on data still holding Scribe buffers.
+
+5. **Move Scribe-only layers out of the code.** Typed declarators/accessor trees, client replication,
+   commands, monetization, gifts and exchange were Scribe's layer over ProfileStore. KeepBlox has its
+   own schema and typed accessor, receipts, trades, leaderboards, messages and offline methods; port
+   those parts after the data loads safely.
+
+</Steps>
+
+## Scribe's ProfileStore fork as a KeepBlox backend (research)
+
+Scribe bundles a vendored fork of ProfileStore 1.0.3 (`Scribe.Internal.Store.ProfileStore`) and calls
+methods its Persistence layer expects beyond the ProfileStore API. The shim
+`KeepBlox.Compat.ProfileStore` is intentionally only ProfileStore 1.0.3's API, so Scribe cannot simply
+be pointed at it without adding a second, much larger contract. The fork's additions are:
+
+- **Profile:** `SaveAwait()` returning `("Saved" | "NotOwned" | "Failed", saveContext)` where
+  `NotOwned` means the transform declined and nothing was written; `HasCompletedSave()`;
+  `SessionsStarted()` (normalizes `SessionLoadCount` for view profiles); `SetSaveSource(table)` to
+  repoint what the next save serializes from; `SetRetainLastSaved(false)`; `OnSettled` signal;
+  `EndSessionWithoutSaving()` (releases without writing `Data`); exposed `LastUpdate`, `WriteIndex`,
+  `Generation` and non-nil `KeyInfo` (`Version`, `CreatedTime`); `OnSave` fires with a per-call
+  `saveContext` (including `SavedSource`, `ReleaseOnly`, `ScribeUncounted`) and handlers rely on
+  `SetSaveSource` and the exact timing around the write transform.
+- **Store:** `UpdateOfflineAsync(key, expected, newData, options)` returning
+  `"Written" | "SessionActive" | "Changed" | "Missing" | "Failed"`, where `expected` compares
+  `SessionLoadCount`, `LastUpdate`, `WriteIndex` and `Generation`, with `StaleSessionAfter` and
+  `CreateIfMissing` options; `MessageAsync` returning `(ok, reason, provably_clean)` after classifying
+  errors; `ClassifyError` injected by Scribe.
+- **Module:** `BeginClose()` / `AwaitClose()` split shutdown so Scribe drains its own hooks between
+  them; `ExternalShutdown` so the fork's own `BindToClose` stands down; mock stores, error/overwrite
+  signals and critical-state transitions matching the fork's patches.
+
+Some of this could map onto KeepBlox's stores (a synchronous save outcome, a compare-and-set edit),
+but several pieces conflict with KeepBlox's guarantees and format: `KeyInfo` and `WriteIndex`/
+`Generation` metadata are not part of ProfileStore's record format; `SetSaveSource` and
+`EndSessionWithoutSaving` assume a mutable save pointer separate from a session's single `Data`
+source; `OnSave`/`OnSettled` contexts and `MessageAsync`'s third return are fork-private contracts.
+Scribe also requires its own `Internal.Store` module unless one is injected, and its layer depends on
+the fork's exact timing. Enlarging `Compat.ProfileStore` into that fork surface would be a new adapter
+project, not a shim tweak, and would put format compatibility at risk. **Conclusion:** do not expand
+`Compat.ProfileStore` for Scribe now. If there is demand, the realistic route is either Scribe
+persistence replaced by a KeepBlox-backed store layer or a separate adapter maintained beside
+KeepBlox; today the safe path is migrating the data in place as above.

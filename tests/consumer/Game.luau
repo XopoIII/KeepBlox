@@ -264,24 +264,6 @@ if offline.ok then
 end
 const erased: KeepBlox.OfflineEraseResult = typed:erase("u_1")
 print(erased.ok)
--- A purchase handler may name the shape too.
-const DT_SCHEMA = KeepBlox.schema.record({
-	position = KeepBlox.schema.vector3(),
-	view = KeepBlox.schema.cframe({ precision = "exact" }),
-	material = KeepBlox.schema.enumItem("Material"),
-	flags = KeepBlox.schema.flags({ "trade", "chat" }),
-	boost = KeepBlox.schema.timed(KeepBlox.schema.number({ default = 0 })),
-	doubled = KeepBlox.schema.derived(KeepBlox.schema.number(), function(data: any): number
-		return data.position.X * 2
-	end),
-})
-const datatypeStore: KeepBlox.Store = KeepBlox.store("Datatypes", { schema = DT_SCHEMA, datatypes = true })
-const datatypeLoad = datatypeStore:load("u_1")
-if datatypeLoad.ok then
-	const data = datatypeLoad.profile:accessor():read()
-	const position: Vector3 = data.position
-	print(position, data.view, data.material)
-end
 const TYPED_RECEIPTS: KeepBlox.ReceiptOptions = {
 	keyFor = function(userId: number): string
 		return `u_{userId}`

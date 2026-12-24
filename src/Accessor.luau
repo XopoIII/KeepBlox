@@ -7,6 +7,7 @@
 const Datatype = require("./Datatype")
 const Record = require("./Record")
 const Schema = require("./Schema")
+const Transient = require("./Transient")
 const Undo = require("./Undo")
 const Validate = require("./Validate")
 
@@ -68,7 +69,7 @@ const function label(parts: { string | number }): string
 end
 
 const function childOf(node: any, key: string | number): any
-	while node ~= nil and node.kind == "optional" do
+	while node ~= nil and (node.kind == "optional" or node.kind == "transient") do
 		node = node.item
 	end
 	if node == nil then
@@ -103,11 +104,14 @@ end
 
 function Accessor.new(profile: any, schema: any, spawn: (...any) -> (), datatypes: boolean?): Accessor<any>
 	const entries: { Entry } = {}
+	const overlay = Transient.new()
 
 	const function getAt(parts: { string | number }): any
 		local node = schema
 		local current: any = profile.Data
+		const path: { string | number } = {}
 		for index, key in parts do
+			table.insert(path, key)
 			const child = childOf(node, key)
 			if child ~= nil and child.kind == "derived" then
 				const computed = Record.copy((child.compute :: any)(profile.Data))
@@ -118,6 +122,9 @@ function Accessor.new(profile: any, schema: any, spawn: (...any) -> (), datatype
 					return nil
 				end
 				current, node = computed, child.item
+			elseif child ~= nil and child.kind == "transient" then
+				current = Transient.get(overlay, path, child)
+				node = child
 			else
 				if type(current) ~= "table" then
 					return nil
@@ -147,9 +154,48 @@ function Accessor.new(profile: any, schema: any, spawn: (...any) -> (), datatype
 		error("KeepBlox accessor: a write needs a path", 0)
 	end
 
+	const function watch(parts: { string | number }): ({ Entry }, { any })
+		const listened: { Entry } = {}
+		const oldValues = {}
+		for _, entry in entries do
+			if entry.live and related(entry.path, parts) then
+				table.insert(listened, entry)
+				oldValues[#listened] = getAt(entry.path)
+			end
+		end
+		return listened, oldValues
+	end
+
+	const function notify(listened: { Entry }, oldValues: { any })
+		for index, entry in listened do
+			if entry.live then
+				const current = getAt(entry.path)
+				const previous = oldValues[index]
+				if not Record.equal(previous, current) then
+					const fn = entry.fn
+					spawn(function()
+						pcall(fn, current, previous)
+					end)
+				end
+			end
+		end
+	end
+
 	local function setAt(parts: { string | number }, value: any)
 		if #parts == 0 then
 			error("KeepBlox accessor: a write needs a path", 0)
+		end
+		local transientIndex: number? = nil
+		local transientNode: any = nil
+		if schema then
+			transientIndex, transientNode = Transient.find(schema, parts)
+		end
+		if transientIndex ~= nil then
+			const newValue, prefix = Transient.assign(overlay, parts, transientIndex, transientNode, value)
+			const listened, oldValues = watch(parts)
+			Transient.set(overlay, prefix, newValue)
+			notify(listened, oldValues)
+			return
 		end
 		const parent, key, node = resolve(parts)
 		if node ~= nil and node.kind == "derived" then
@@ -163,14 +209,7 @@ function Accessor.new(profile: any, schema: any, spawn: (...any) -> (), datatype
 			end
 			assigned = coerced
 		end
-		const listened = {}
-		const oldValues = {}
-		for _, entry in entries do
-			if entry.live and related(entry.path, parts) then
-				table.insert(listened, entry)
-				oldValues[#listened] = getAt(entry.path)
-			end
-		end
+		const listened, oldValues = watch(parts)
 		const snapshot = Undo.take(profile.Data)
 		parent[key] = assigned
 		local problem: string? = if schema then Schema.check(schema, profile.Data) else nil
@@ -185,18 +224,7 @@ function Accessor.new(profile: any, schema: any, spawn: (...any) -> (), datatype
 			Undo.restore(profile.Data, snapshot)
 			error(problem, 0)
 		end
-		for index, entry in listened do
-			if entry.live then
-				const current = getAt(entry.path)
-				const previous = oldValues[index]
-				if not Record.equal(previous, current) then
-					const fn = entry.fn
-					spawn(function()
-						pcall(fn, current, previous)
-					end)
-				end
-			end
-		end
+		notify(listened, oldValues)
 	end
 
 	const function observe(path: Path?, listener: Listener): Connection
@@ -222,7 +250,7 @@ function Accessor.new(profile: any, schema: any, spawn: (...any) -> (), datatype
 
 	return {
 		read = function(_: Accessor<any>): any
-			return Record.copy(profile.Data)
+			return Transient.merge(overlay, schema, profile.Data)
 		end,
 		get = function(_: Accessor<any>, path: Path?): any
 			return getAt(parse(path))

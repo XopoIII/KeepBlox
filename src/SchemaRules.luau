@@ -26,6 +26,8 @@ local function problem(node: Node, value: any, path: Path, root: string): string
 	const kind = node.kind
 	if kind == "derived" then
 		return if value == nil then nil else `{where(path, root)}: derived field cannot be stored`
+	elseif kind == "transient" then
+		return if value == nil then nil else `{where(path, root)}: transient field cannot be stored`
 	elseif kind == "any" then
 		return nil
 	elseif kind == "optional" then

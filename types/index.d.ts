@@ -485,6 +485,12 @@ declare namespace KeepBlox {
 		big(options?: SchemaOptions): SchemaNode;
 		timed(item: SchemaNode, options?: SchemaOptions): SchemaNode;
 		derived(item: SchemaNode, compute: (data: unknown) => unknown): SchemaNode;
+		/** Another name for `derived`. */
+		computed(item: SchemaNode, compute: (data: unknown) => unknown): SchemaNode;
+		/** Session-only field: read and written through the accessor, never stored. */
+		transient(item: SchemaNode): SchemaNode;
+		/** Porting aid from Strata: KeepBlox is server-only, so every field is private already. */
+		private(item: SchemaNode): SchemaNode;
 		vector2(options?: SchemaOptions): SchemaNode;
 		vector3(options?: SchemaOptions): SchemaNode;
 		color3(options?: SchemaOptions): SchemaNode;
@@ -514,6 +520,8 @@ declare namespace KeepBlox {
 				method?: "OrderedBackups" | "Standard";
 			},
 		): Importer;
+		/** Lyra's `lyra/records`, shards, `tx` markers and MemoryStore lock; `store` is Lyra's store name. */
+		Lyra(options: ImporterOptions & { store: string }): Importer;
 		custom(importer: {
 			name: string;
 			read: (value: unknown, keyInfo: DataStoreKeyInfo | undefined, now: number) => unknown;

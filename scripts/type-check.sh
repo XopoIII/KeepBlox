@@ -42,7 +42,7 @@ luau-lsp analyze --flag:LuauSolverV2=true --defs globalTypes.d.luau --ignore "te
 # `write`: the public types must read the same to it. tests/consumer/Game.luau and
 # tests/consumer/Compat.luau use the whole public API and the whole compatibility API, and must be
 # clean there too; the library's own files are the new solver's business, so they are ignored here.
-luau-lsp analyze --defs globalTypes.d.luau --ignore "src/**" tests/consumer/Game.luau tests/consumer/Compat.luau
+luau-lsp analyze --defs globalTypes.d.luau --ignore "src/**" tests/consumer/Game.luau tests/consumer/Compat.luau tests/consumer/Extras.luau
 
 # tests/consumer/Misuse.luau and CompatMisuse.luau must fail on exactly the lines marked `-- error`,
 # under each solver: the consumer checks read real types, not `any`. A line marked

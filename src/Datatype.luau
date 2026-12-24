@@ -261,6 +261,8 @@ end
 function Datatype.uses(node: any): boolean
 	if type(node) ~= "table" then
 		return false
+	elseif node.kind == "transient" then
+		return false
 	elseif node.kind == "datatype" then
 		return true
 	elseif type(node.fields) == "table" then

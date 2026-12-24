@@ -106,7 +106,9 @@ end
 function Schema.record(fields: { [string]: Node }, options: Options?): Node
 	const default = {}
 	for name, field in fields do
-		default[name] = Schema.default(field)
+		if field.kind ~= "derived" and field.kind ~= "transient" then
+			default[name] = Schema.default(field)
+		end
 	end
 	return build({
 		kind = "record",
@@ -161,6 +163,12 @@ Schema.big = SchemaExtras.big
 Schema.timed = SchemaExtras.timed
 --> A computed field: never stored or accepted from data; an accessor computes it on read.
 Schema.derived = SchemaExtras.derived
+--> Another name for `derived`, as Scribe and Strata call it.
+Schema.computed = SchemaExtras.derived
+--> Session-only field: in the accessor and its `read()`, never stored (see SchemaExtras.transient).
+Schema.transient = SchemaExtras.transient
+--> Porting aid from Strata: KeepBlox is server-only, so every field is private already.
+Schema.private = SchemaExtras.private
 
 --> Packed Roblox datatypes (opt-in with `datatypes = true` on the store).
 Schema.vector2 = SchemaExtras.vector2

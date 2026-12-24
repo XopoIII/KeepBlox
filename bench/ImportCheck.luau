@@ -27,6 +27,15 @@ const CASES: { Case } = {
 			end,
 		}),
 	},
+	{
+		adapter = require("./adapters/LyraAdapter"),
+		importer = KeepBlox.importers.Lyra({
+			store = "PlayerData",
+			key = function(key: string): string
+				return tostring(tonumber(string.match(key, "%d+")))
+			end,
+		}),
+	},
 }
 
 local failed = false
@@ -45,8 +54,15 @@ for _, case in CASES do
 			end,
 		})
 		assert(session, `{case.adapter.name}: open failed`)
-		session.data.p.played = 42
-		session.data.p.bonus = 3
+		const function change(data: any)
+			data.p.played = 42
+			data.p.bonus = 3
+		end
+		if session.write then
+			session.write(change)
+		else
+			change(session.data)
+		end
 		session.release()
 	end, "Old")
 	world.scheduler:run(world.scheduler.now + 120)

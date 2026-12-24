@@ -54,6 +54,8 @@ local function assign(node: Node, value: any, path: Path, root: string): any
 		return assign(node.item :: Node, value, path, root)
 	elseif kind == "derived" then
 		refuse(path, root, "derived field is computed and cannot be set")
+	elseif kind == "transient" then
+		return assign(node.item :: Node, value, path, root)
 	elseif value == nil then
 		refuse(path, root, "missing")
 	elseif kind == "any" then
@@ -188,7 +190,7 @@ local function assign(node: Node, value: any, path: Path, root: string): any
 					table.insert(path, name)
 					refuse(path, root, "derived field cannot be stored")
 				end
-			else
+			elseif field.kind ~= "transient" then
 				table.insert(path, name)
 				const item = assign(field, value[name], path, root)
 				table.remove(path)

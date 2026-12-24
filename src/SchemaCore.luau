@@ -41,7 +41,11 @@ end
 
 -- A node, with its default checked against its own rules.
 function SchemaCore.build(node: Node): Node
-	if node.kind ~= "optional" and node.kind ~= "any" and node.kind ~= "derived" then
+	if node.kind == "transient" then
+		-- A transient node's default is its inner value; the node itself is never stored.
+		const found = SchemaRules.check(node.item :: Node, node.default, "default")
+		assert(found == nil, `KeepBlox schema: {found}`)
+	elseif node.kind ~= "optional" and node.kind ~= "any" and node.kind ~= "derived" then
 		const found = SchemaRules.check(node, node.default, "default")
 		assert(found == nil, `KeepBlox schema: {found}`)
 	end
@@ -56,7 +60,7 @@ end
 --> Fills what `value` lacks with defaults, in place, and returns it (or the default, when it is nil).
 --> Present values are never changed, whatever they hold; `check` reports those.
 function SchemaCore.reconcile(node: Node, value: any): any
-	if node.kind == "derived" then
+	if node.kind == "derived" or node.kind == "transient" then
 		return nil
 	elseif value == nil then
 		return SchemaCore.default(node)
@@ -66,7 +70,7 @@ function SchemaCore.reconcile(node: Node, value: any): any
 	const kind = node.kind
 	if kind == "record" then
 		for name, field in node.fields :: { [string]: Node } do
-			if field.kind == "derived" then
+			if field.kind == "derived" or field.kind == "transient" then
 				value[name] = nil
 			else
 				value[name] = SchemaCore.reconcile(field, value[name])

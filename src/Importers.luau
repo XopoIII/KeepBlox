@@ -12,6 +12,7 @@
 --- - `convert`: shapes the old data into this store's (the old data as is by default). The result must
 ---   be a table. Migrations then run on it from version 0.
 const Import = require("./Import")
+const ImportLyra = require("./ImportLyra")
 const Services = require("./Services")
 
 export type Options = {
@@ -191,6 +192,37 @@ function Importers.DataStore2(options: Options & {
 		end
 		return services.dataStores:GetDataStore(name):GetAsync(tostring(newest.value), false)
 	end
+	return importer
+end
+
+--> Lyra: `lyra/records/<name>` (key = user id) holds `{ appliedMigrations, file, orphanedFiles }`
+--> where `file` is direct data or shards in `lyra/shards/<name>`, and its data is a transaction
+--> envelope `{ committedData, txId?, txPatch? }` resolved through `lyra/tx/<name>`. The old lock is
+--> Lyra's MemoryStore HashMap entry in `lyra/locks/<name>`, so a live Lyra session is waited on and
+--> `steal` ignores it. `store` is the Lyra store name (`name` in `Lyra.createPlayerStore`); `key`
+--> maps a KeepBlox key to Lyra's user id key (identity by default). Lyra migrations are not
+--> translated: their applied result is imported as it is stored.
+export type LyraOptions = {
+	--> The Lyra store name (`name` in `Lyra.createPlayerStore`).
+	store: string,
+	scope: string?,
+	key: ((key: string) -> string)?,
+	convert: ((data: any) -> any)?,
+	lockSeconds: number?,
+	fromVersion: ((value: any) -> number?)?,
+}
+
+function Importers.Lyra(options: LyraOptions): Import.Importer
+	assert(type(options) == "table", "KeepBlox: importers.Lyra needs options")
+	assert(
+		type(options.store) == "string" and #options.store > 0,
+		"KeepBlox: importers.Lyra needs the Lyra store name as store"
+	)
+	const importer = build("Lyra", options :: any, ImportLyra.read :: any, 90)
+	const keyOf = options.key or function(key: string): string
+		return key
+	end
+	importer.fetch = ImportLyra.fetch(options.store, keyOf)
 	return importer
 end
 

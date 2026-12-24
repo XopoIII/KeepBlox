@@ -14,6 +14,7 @@ export type Kind =
 	| "big"
 	| "timed"
 	| "derived"
+	| "transient"
 	| "datatype"
 	| "optional"
 	| "any"

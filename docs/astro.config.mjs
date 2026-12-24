@@ -18,6 +18,7 @@ const sidebar = [
 			'guides/quick-rejoins',
 			'guides/migrating-from-profilestore',
 			'guides/migrating-from-document-service',
+			'guides/migrating-from-scribe',
 			'guides/importing-from-other-libraries',
 			'guides/schema-and-migrations',
 			'guides/purchases',

@@ -63,6 +63,20 @@ function SchemaExtras.derived(item: Node, compute: (data: any) -> any): Node
 	return SchemaCore.build({ kind = "derived", default = nil, item = item, compute = compute })
 end
 
+--> A field that lives only for the session: starts at `item`'s default each session, is read and
+--> written through the profile's accessor, and is never stored in `profile.Data` or a record.
+function SchemaExtras.transient(item: Node): Node
+	assert(type(item) == "table" and item.kind ~= nil, "KeepBlox schema: transient needs a schema node")
+	return SchemaCore.build({ kind = "transient", default = SchemaCore.default(item), item = item })
+end
+
+--> Kept for templates ported from Strata: KeepBlox data is server-side only and never replicated,
+--> so every saved field is already private. The field is validated and stored as `item`.
+function SchemaExtras.private(item: Node): Node
+	assert(type(item) == "table" and item.kind ~= nil, "KeepBlox schema: private needs a schema node")
+	return item
+end
+
 const function datatypeNode(kind: Datatype.Kind, options: Options?, precision: string?, enumName: string?): Node
 	const o: Options = options or {}
 	const value = Datatype.default(kind, enumName, o.default)

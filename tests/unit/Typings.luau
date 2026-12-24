@@ -37,6 +37,19 @@ const function exported(): { string }
 	return found
 end
 
+-- The names of a module table's functions and assignments: `function Name.fn(` and `Name.key =`.
+const function members(path: string, name: string): { string }
+	const source = fs.readFile(path)
+	const found = {}
+	for member in string.gmatch(source, `\nfunction {name}%.([%a_]+)%(`) do
+		table.insert(found, member)
+	end
+	for member in string.gmatch(source, `\n{name}%.([%a_]+) =`) do
+		table.insert(found, member)
+	end
+	return found
+end
+
 const function check(names: { string }, where: string)
 	Spec.truthy(#names > 0, `found the fields of {where}`)
 	for _, name in names do
@@ -57,6 +70,24 @@ Spec.test("Typings: every Store and Profile field, and every export, is declared
 	check(fields("src/Tally.luau", "Tally"), "Tally")
 	check(fields("src/QuantityParts/Shapes.luau", "Quantity"), "Quantity")
 	check(exported(), "KeepBlox")
+end)
+
+Spec.test("Typings: every Schema builder and importer is declared for roblox-ts", function()
+	-- The schema builders live across Schema.luau, SchemaExtras.luau and SchemaCore-style wrappers.
+	const schema = {}
+	for _, path in { "src/Schema.luau", "src/SchemaExtras.luau" } do
+		for _, name in members(path, "Schema") do
+			table.insert(schema, name)
+		end
+		for _, name in members(path, "SchemaExtras") do
+			table.insert(schema, name)
+		end
+	end
+	for _, alias in { "number", "string", "boolean", "buffer", "enum", "record", "array", "map", "optional", "any" } do
+		table.insert(schema, alias)
+	end
+	check(schema, "Schema")
+	check(members("src/Importers.luau", "Importers"), "Importers")
 end)
 
 -- The words of a union of string literals, in order: `"a" | "b"`, across lines.

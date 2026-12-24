@@ -34,9 +34,9 @@ done
 	echo "check-package: pesde publish --dry-run failed" >&2
 	exit 1
 }
-tar -tzf "$WORK/pesde/package.tar.gz" | grep '^src/.*\.luau$' | sort >"$WORK/pesde.list"
+tar -tzf "$WORK/pesde/package.tar.gz" | tr '\\' '/' | grep '^src/.*\.luau$' | sort >"$WORK/pesde.list"
 
-wally package --list --output "$WORK/wally.tar" | sed 's|^\./||' | grep '^src/.*\.luau$' | sort >"$WORK/wally.list"
+wally package --list --output "$WORK/wally.tar" | tr '\\' '/' | sed 's|^\./||' | grep '^src/.*\.luau$' | sort >"$WORK/wally.list"
 
 status=0
 for manager in pesde wally; do
