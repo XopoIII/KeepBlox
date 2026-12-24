@@ -3,7 +3,7 @@
 Every release is listed here, newest first. The format follows Keep a Changelog, and versions follow
 semantic versioning.
 
-## Unreleased - 2026-12-24
+## 0.13.0 - 2026-12-24
 
 A features release that keeps the default record format ProfileStore-compatible: every new storage
 feature is opt-in, and a server without the option refuses what it cannot read. Sharding, schema
