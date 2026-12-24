@@ -24,6 +24,7 @@
 ---         const profile = store:profiles()[`u_{player.UserId}`]
 ---         if profile then profile:release() end
 ---     end)
+const AccessorModule = require("@self/Accessor")
 const Config = require("@self/Config")
 const Importers = require("@self/Importers")
 const LossesModule = require("@self/Losses")
@@ -64,6 +65,8 @@ export type QuantityTotal = Quantity.Total
 export type Took = Quantity.Took
 export type HoldHandle = Quantity.HoldHandle
 export type Profile<T = any> = Profile.Profile<T>
+--> Typed access to an open profile's data over its schema (see `profile:accessor()`).
+export type Accessor<T = any> = AccessorModule.Accessor<T>
 --> Why a session ended: what `profile.onEnded` fires with.
 export type EndReason = Profile.EndReason
 --> What one save did: the second argument of `profile.onSaveAnswered`.
@@ -96,6 +99,12 @@ const KeepBlox = {}
 
 --> Opens the store `name` (one DataStore). See `Store.Options`.
 KeepBlox.store = Store.new
+
+--> The typed accessor of the open profile `key`, or nil when this server does not hold it.
+function KeepBlox.access(store: Store.Store, key: string): AccessorModule.Accessor?
+	const profile = store:profiles()[key]
+	return if profile then profile:accessor() else nil
+end
 
 --> The protocol's default numbers.
 KeepBlox.defaults = Config.DEFAULT

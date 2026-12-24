@@ -40,6 +40,9 @@ const loaded = typed:load("u_1")
 if loaded.ok then
 	const coins: string = loaded.profile.Data.coins -- error
 	print(coins, loaded.profile.Data.gems) -- error
+	const accessor = loaded.profile:accessor()
+	const accessorCoins: string = accessor:read().coins -- error
+	print(accessorCoins)
 end
 
 return nil

@@ -53,8 +53,13 @@ local store = KeepBlox.store("Profiles", { schema = schema })
 | `S.buffer(options)` | `default`, `maxLength` | an empty buffer |
 | `S.enum(values, options)` | `default` | the first value |
 | `S.record(fields, options)` | `open = true` allows fields the schema does not name | each field's default |
-| `S.array(item, options)` | `max` items | `{}` |
-| `S.map(item, options)` | `max` entries; keys are strings | `{}` |
+| `S.array(item, options)` | `max` (or `maxItems`) items | `{}` |
+| `S.map(item, options)` | `max` / `maxKeys` entries, `maxKeyLength` bytes per key; keys are strings | `{}` |
+| `S.set(item, options)` | unique items, at most `max` | `{}` |
+| `S.flags(names, options)` | boolean table `{ [name]: boolean }`, `default` overrides | all `false` |
+| `S.big(options)` | `{ m = mantissa, e = exponent }` past double precision | `{ m = 0, e = 0 }` |
+| `S.timed(item, options)` | `{ value = item, expiresAt = Unix seconds? }` | wrapped item default |
+| `S.derived(item, compute)` | computed from the whole profile data; never stored | absent |
 | `S.optional(item)` | | nil (absent) |
 | `S.any(options)` | `default`; the value is not checked | nil |
 
@@ -69,6 +74,42 @@ The schema does three things:
 Records are strict: a field the schema does not name is an error, unless the record is `open`. A default
 that breaks its own rules is refused when the schema is built, so a bad schema fails at startup, not in
 a player's session.
+
+`S.timed` values are checked by `Schema.timedActive(node, value, now)` (nil once expired).
+`S.derived` fields are computed from the whole profile data when an accessor reads them; they are
+skipped by defaults and reconciliation, and setting or storing one is refused.
+
+## Typed accessor and write-time checks
+
+`profile:accessor()` (or `KeepBlox.access(store, key)` for an open key) returns a server-side
+`KeepBlox.Accessor<T>` over the same `profile.Data`; `read()` is typed as the store's data shape.
+Path writes validate and coerce before changing anything:
+
+```lua
+const S = KeepBlox.schema
+const coins = S.number({ default = 0, min = 0, max = 100, policy = "clamp" })
+const name = S.string({ default = "", maxLength = 8 })
+const schema = S.record({ coins = coins, name = name })
+
+const profile = (store:load("u_1") :: any).profile
+const access = profile:accessor()
+access:set("coins", 999)       -- clamped to 100 (the field's "clamp" policy)
+access:get("coins")            -- 100, a copy
+access:update("coins", function(v) return v + 1 end) -- 100 again (clamped)
+assert(profile.Data.coins == 100)
+```
+
+- `set(path, value)` validates the value against the field's schema node and coerces it: with
+  `policy = "clamp"` (or `clamp = true`) numbers clamp to `min`/`max`, and strings truncate to
+  `maxLength` on a UTF-8 boundary; default policy `"reject"` refuses out-of-range values. Invalid UTF-8
+  is always refused at the call site. A refused write changes nothing and raises an error naming the
+  path (`Data.name: 12 bytes, over the maximum 8`). Setting a `derived` field is refused.
+- `update(path, change)` passes a copy of the current value to `change` and writes its result through
+  the same validation.
+- `observe(path?, listener)` (and its alias `onChanged`) is server-only and hears changes made through
+  the accessor to that path or its children; it returns a connection with `disconnect()`.
+- The accessor changes `profile.Data` in place; `profile:save()` and `profile:release()` still store it
+  as usual. Direct writes to `profile.Data` keep working and are checked on save as before.
 
 ## Migrations
 

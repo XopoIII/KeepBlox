@@ -72,7 +72,9 @@ fail (`tests/Mutate.luau`), and the save check is fuzzed against the store's enc
 - Leaderboards mirrored to ordered data stores (`leaderboards`).
 - Limited stocks sold from every server without overselling (`quantities`), with holds and an
   idempotent take.
-- A schema with numbered, testable migrations; deep defaults for template stores.
+- A schema with numbered, testable migrations; deep defaults for template stores. Schema builders for
+  flags, sets, big numbers, timed and derived fields, and map key limits, with a typed accessor
+  (`profile:accessor()`) whose path writes clamp or reject per field and refuse invalid UTF-8 at once.
 - Save outcomes: `onSaveAnswered` says whether every save landed, and why not, with the release's final
   save marked.
 - Idempotent edits by id (`features = { idempotency = true }`), applied once even when a retry lands

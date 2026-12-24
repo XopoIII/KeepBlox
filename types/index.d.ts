@@ -47,6 +47,24 @@ declare namespace KeepBlox {
 		connect(listener: (...args: T) => void): Connection;
 	}
 
+	type AccessorPath = string | Array<string | number>;
+
+	/** Typed, schema-checked access to an open profile's data. Path writes change Data in place. */
+	interface Accessor<T extends object = Record<string, unknown>> {
+		/** A copy of the whole data, typed as the store's data shape. */
+		read(): T;
+		/** A copy of the value at a path (a dot string or a list of keys), or nil when absent. */
+		get(path?: AccessorPath): unknown;
+		/** Validates and coerces a value (clamping or rejecting per the schema) and writes it; raises on refusal. */
+		set(path: AccessorPath, value: unknown): void;
+		/** Calls `change` with a copy of the value at `path`, then writes its result. */
+		update(path: AccessorPath, change: (value: any) => any): void;
+		/** Server-only: hears changes made through this accessor to a path or its children. */
+		observe(path: AccessorPath | undefined, listener: (value: unknown, old: unknown) => void): Connection;
+		/** Alias of `observe`. */
+		onChanged(path: AccessorPath | undefined, listener: (value: unknown, old: unknown) => void): Connection;
+	}
+
 	type SaveOutcome = "stored" | "refused" | "failed" | "lost" | "handOver";
 
 	interface Profile<T extends object> {
@@ -66,6 +84,7 @@ declare namespace KeepBlox {
 		isActive(): boolean;
 		save(force?: boolean): boolean;
 		release(): void;
+		accessor(): Accessor<T>;
 		onMessage(handler: (message: unknown, processed: () => void) => void): void;
 		addUserId(userId: number): void;
 		removeUserId(userId: number): void;
@@ -258,7 +277,7 @@ declare namespace KeepBlox {
 		leaderboardOptions?: { interval?: number; cache?: number };
 		compress?: { above: number };
 		shard?: { above: number };
-	quantities?: Record<string, QuantityDeclaration>;
+		quantities?: Record<string, QuantityDeclaration>;
 	}
 
 	interface SharedOptions<T extends object> {
@@ -388,6 +407,14 @@ declare namespace KeepBlox {
 		max?: number;
 		integer?: boolean;
 		maxLength?: number;
+		/** `"clamp"` bounds strings and numbers at write time; `"reject"` (default) refuses them. */
+		policy?: "reject" | "clamp";
+		/** Shortcut for `policy: "clamp"`. */
+		clamp?: boolean;
+		maxKeys?: number;
+		maxKeyLength?: number;
+		maxItems?: number;
+		ttl?: number;
 	}
 
 	interface Schema {
@@ -399,8 +426,18 @@ declare namespace KeepBlox {
 		record(fields: Record<string, SchemaNode>, options?: SchemaOptions): SchemaNode;
 		array(item: SchemaNode, options?: SchemaOptions): SchemaNode;
 		map(item: SchemaNode, options?: SchemaOptions): SchemaNode;
+		flags(names: string[], options?: SchemaOptions): SchemaNode;
+		set(item: SchemaNode, options?: SchemaOptions): SchemaNode;
+		big(options?: SchemaOptions): SchemaNode;
+		timed(item: SchemaNode, options?: SchemaOptions): SchemaNode;
+		derived(item: SchemaNode, compute: (data: unknown) => unknown): SchemaNode;
 		optional(item: SchemaNode): SchemaNode;
 		any(options?: SchemaOptions): SchemaNode;
+		check(node: SchemaNode, value: unknown, root?: string): string | undefined;
+		assign(node: SchemaNode, value: unknown, label?: string): LuaTuple<[unknown, string | undefined]>;
+		default(node: SchemaNode): unknown;
+		reconcile(node: SchemaNode, value: unknown): unknown;
+		timedActive(node: SchemaNode, value: unknown, now: number): unknown;
 	}
 
 	interface Importers {
@@ -425,6 +462,7 @@ declare namespace KeepBlox {
 
 interface KeepBlox {
 	store<T extends object>(name: string, options: KeepBlox.StoreOptions<T>): KeepBlox.Store<T>;
+	access<T extends object>(store: KeepBlox.Store<T>, key: string): KeepBlox.Accessor<T> | undefined;
 	shared<T extends object>(name: string, options: KeepBlox.SharedOptions<T>): KeepBlox.SharedStore<T>;
 	schedule<D = unknown>(name: string, options?: KeepBlox.ScheduleOptions): KeepBlox.Schedule<D>;
 	tally(name: string, options?: KeepBlox.TallyOptions): KeepBlox.Tally;

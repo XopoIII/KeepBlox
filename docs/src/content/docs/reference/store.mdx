@@ -36,6 +36,16 @@ Opens a store of shared documents: data no server owns, changed atomically by an
 cannot reach live data, it opens in memory and says so once through `onError`. See
 [Shared documents](/KeepBlox/guides/shared-documents/).
 
+### KeepBlox.access
+
+```lua
+KeepBlox.access(store: KeepBlox.Store<T>, key: string): KeepBlox.Accessor<T>?
+```
+
+The typed accessor of the open profile `key` on this server, or nil when the key is not open. Same as
+`store:profiles()[key]:accessor()`. See
+[Typed accessor](/KeepBlox/guides/schema-and-migrations/#typed-accessor-and-write-time-checks).
+
 ### KeepBlox.defaults
 
 The protocol's default numbers, a frozen table. See [Config](/KeepBlox/reference/config/).
@@ -85,6 +95,7 @@ The module exports the types of everything above, for annotating a game's own co
 | `KeepBlox.Store<T>`, `KeepBlox.StoreOptions` | A store, and the options `KeepBlox.store` takes. |
 | `KeepBlox.SharedStore`, `KeepBlox.SharedOptions` | A shared store, and the options `KeepBlox.shared` takes. |
 | `KeepBlox.Profile<T>`, `KeepBlox.EndReason`, `KeepBlox.SaveOutcome` | A profile, what its `onEnded` fires with, and what one save did for `onSaveAnswered`. |
+| `KeepBlox.Accessor<T>` | Typed access to an open profile's data over its schema (`profile:accessor()`). |
 | `KeepBlox.LoadOptions`, `KeepBlox.LoadResult<T>`, `KeepBlox.LoadFailure` | What `store:load` takes and answers, and the `reason` of a failure. |
 | `KeepBlox.Losses`, `KeepBlox.RestoreOptions` | What a `reportLosses` edit or restore answers, and the options `store:restore` takes. |
 | `KeepBlox.Quantity`, `KeepBlox.QuantityDeclaration` | A limited stock, and what `quantities` declares. |

@@ -135,6 +135,19 @@ inside `release` (the thread of a player who left, say): the thread ends there, 
 still retried until it is stored, so the key comes free without anyone calling `release` again. If the
 release throws with nobody left to hear it, `store.onError` is told.
 
+### accessor
+
+```lua
+profile:accessor(): KeepBlox.Accessor<T>
+```
+
+A server-side typed view of `profile.Data` over the store's schema: `read()`, `get`/`set`/`update` by
+path (dot string or key list), and `observe`/`onChanged` for changes made through it. Writes clamp or
+reject according to the schema field's policy, refuse invalid UTF-8 immediately, and raise with the
+path when refused; a refused write changes nothing. `KeepBlox.access(store, key)` returns the same
+accessor for an open key. See
+[Schema and migrations](/KeepBlox/guides/schema-and-migrations/#typed-accessor-and-write-time-checks).
+
 ### onMessage
 
 ```lua

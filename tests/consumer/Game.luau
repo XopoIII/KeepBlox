@@ -209,6 +209,18 @@ if typedResult.ok then
 	const coins: number = typedProfile.Data.coins
 	const first: string? = typedProfile.Data.items[1]
 	const stored: number = typedProfile.LastSavedData.coins
+	const accessor: KeepBlox.Accessor<PlayerData> = typedProfile:accessor()
+	const snapshot: PlayerData = accessor:read()
+	print(snapshot.coins, accessor:get("coins"))
+	accessor:set("coins", snapshot.coins + 1)
+	accessor:update("coins", function(value: number): number
+		return value + 1
+	end)
+	const watchingCoins = accessor:observe("coins", function(value: number, old: number)
+		print(value, old)
+	end)
+	watchingCoins:disconnect()
+	print(KeepBlox.access(typed, "u_1") == accessor)
 	typedProfile.Data.coins += 1
 	typedProfile.onSaved:connect(function(saved: PlayerData)
 		print(saved.coins)

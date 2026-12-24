@@ -156,7 +156,7 @@ function Enter.session(
 		handle = function(handler: Inbox.Handler)
 			session.inbox:handle(handler)
 		end,
-	})
+	}, plan.schema)
 	-- Migrated data is written at the first renewal, with its new schema version.
 	const encoded = if migrated.changed then nil else stored
 	session = {

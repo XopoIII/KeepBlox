@@ -10,6 +10,7 @@
 --- still writes to it fails loudly instead of changing a copy nobody will save. That matters most when
 --- the session was lost to another server: trades and purchases must stop on the stale copy
 --- (guarantee 6).
+const Accessor = require("./Accessor")
 const Record = require("./Record")
 const Signal = require("./Signal")
 
@@ -53,6 +54,8 @@ export type Profile<T = any> = {
 	save: (self: Profile<T>, force: boolean?) -> boolean,
 	--> Ends the session: a final save, then the lock is released. Yields until done.
 	release: (self: Profile<T>) -> (),
+	--> Typed, schema-checked access to this profile's data: read, get/set/update by path, observe.
+	accessor: (self: Profile<T>) -> Accessor.Accessor<T>,
 	--> Handles offline messages sent to this key (`store:message`). Each message goes to one handler:
 	--> the handlers in turn, until one calls `processed()` after changing `Data`. The message leaves
 	--> the queue in the same save that stores that change, so it is handled exactly once.
@@ -87,9 +90,10 @@ function Profile.new(
 	lastSavedAt: number,
 	record: any,
 	spawn: (fn: (...any) -> (), ...any) -> (),
-	backing: Backing
-): Profile
-	return {
+	backing: Backing,
+	schema: any?
+): Profile<any>
+	const profile: any = {
 		Data = record.Data,
 		LastSavedData = Record.copy(record.Data),
 		UserIds = table.clone(record.UserIds or {}),
@@ -128,6 +132,12 @@ function Profile.new(
 			end
 		end,
 	}
+	local made: any = nil
+	made = Accessor.new(profile, schema, spawn)
+	profile.accessor = function(_: Profile): Accessor.Accessor<any>
+		return made :: Accessor.Accessor<any>
+	end
+	return profile
 end
 
 return Profile
