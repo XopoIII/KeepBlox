@@ -1,20 +1,11 @@
 --!strict
---- One write of a session: the snapshot, its checks, the last good snapshot it falls back to, and the
---- lock-guarded call (see Session, which runs writes one at a time).
----
---- A write reports what it did, not only whether the call was made:
---- - "stored": the store holds the data as of this call (unchanged data included);
---- - "refused": the data could not be stored, so the store holds older data (or the last good
----   snapshot this write stored instead); `save()` says false for it;
---- - "failed": the call failed, and may or may not have landed;
---- - "lost": the key is owned elsewhere; the session must end;
---- - "handOver": the data was stored, and another server asked for the key.
----
---- The data is checked before every write. Data that cannot be stored is not written; the lease is
---- still renewed and the last good save stays. So one bad value never blocks the session, its
---- hand-over or its release (the "poison" scenario), and the error names the value's path.
+--- One write of a session: snapshot, checks, fallback snapshot and lock-guarded call (see Session).
+--- Results: "stored", "refused" (last good stays), "failed", "lost" or "handOver". Data is checked before
+--- every write; a bad value never blocks the session, its hand-over or release (the "poison" scenario),
+--- and the error names its path.
 const Call = require("./Call")
 const Codec = require("./Codec")
+const Datatype = require("./Datatype")
 const Lock = require("./Lock")
 const Migrate = require("./Migrate")
 const Once = require("./Once")
@@ -77,17 +68,19 @@ function Write.run(
 			storable, turned = Migrate.store(plan, Record.copy(snapshot))
 		end
 	end
+	-- Datatype fields are packed to tagged buffers before storage checks and encoding.
+	local storedData = if context.datatypes and schema then Datatype.pack(schema, storable) else storable
 	-- A large store's check allows the full size and compares large unchanged data without text.
 	const elevated = context.compress ~= nil or context.shard ~= nil
 	const wantText = elevated or session.storedSize <= Snapshots.WALK_LIMIT
 	local encoded: Validate.Encoded?, problem: string? =
-		Validate.check(storable, "Data", if elevated then math.huge else nil, Validate.slicer(clock), wantText)
+		Validate.check(storedData, "Data", if elevated then math.huge else nil, Validate.slicer(clock), wantText)
 	local repairing = false
 	if turned then
 		encoded, problem = nil, turned
 	elseif encoded == nil then
 		-- One bad value must not cost the play around it: a repaired copy is stored instead (see Repair).
-		const repaired = Record.copy(storable)
+		const repaired = Record.copy(storedData)
 		const fixes = Repair.run(repaired, "Data")
 		const again = if #fixes > 0
 			then Validate.check(repaired, "Data", if elevated then math.huge else nil, Validate.slicer(clock), wantText)
@@ -98,10 +91,16 @@ function Write.run(
 				session.lastProblem = note
 				context.report(session.key, note, "repair")
 			end
-			if storable == snapshot then
-				snapshot = repaired
+			if context.datatypes and schema then
+				const live = Datatype.unpack(schema, repaired)
+				snapshot, storable, storedData = live, live, repaired
+			else
+				if storable == snapshot then
+					snapshot = repaired
+				end
+				storable, storedData = repaired, repaired
 			end
-			storable, encoded, problem, repairing = repaired, again, nil, true
+			encoded, problem, repairing = again, nil, true
 		end
 	end
 	-- Whether this write stores something new: texts compare texts, large profiles compare copies.
@@ -185,7 +184,7 @@ function Write.run(
 			or session.clearJournal
 		if not automatic or urgent or clock.now() - session.lastDataWrite >= spacing then
 			local failed = false
-			data, problem, failed = Shards.pack(context, session.key, storable, encoded, context.compress)
+			data, problem, failed = Shards.pack(context, session.key, storedData, encoded, context.compress)
 			if failed then
 				session.lastWrite = clock.now()
 				context.report(session.key, `save failed: {problem}`, "save")

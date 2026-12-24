@@ -15,6 +15,7 @@
 ---
 --- The edit either lands whole or not at all. When `edit` throws, or its result cannot be stored (the
 --- schema refuses it, or it is not storable), the data goes back to what it was and nothing is written.
+const Datatype = require("./Datatype")
 const Losses = require("./Losses")
 const Open = require("./Open")
 const Record = require("./Record")
@@ -49,6 +50,10 @@ const function limitOf(state: Open.State): number?
 	return if state.base.compress ~= nil or state.base.shard ~= nil then math.huge else nil
 end
 
+const function stored(state: Open.State, data: any): any
+	return if state.base.datatypes and state.plan.schema then Datatype.pack(state.plan.schema, data) else data
+end
+
 -- Runs `edit` on `data`; on any problem restores it, in place, and says why.
 const function apply(state: Open.State, data: any, edit: (data: any) -> ()): FailureResult?
 	const before = Undo.take(data)
@@ -57,7 +62,7 @@ const function apply(state: Open.State, data: any, edit: (data: any) -> ()): Fai
 		Undo.restore(data, before)
 		return { ok = false, reason = "error", message = tostring(problem) }
 	end
-	local _, refusal = Validate.check(data, "Data", limitOf(state))
+	local _, refusal = Validate.check(stored(state, data), "Data", limitOf(state))
 	if refusal == nil and state.plan.schema then
 		refusal = Schema.check(state.plan.schema, data)
 	end
@@ -178,8 +183,8 @@ const function runOffline(
 		return problem
 	end
 	-- The release is the save: it must hold the edit (it does not when the key was lost meanwhile).
-	const wanted = Validate.check(data, "Data", limitOf(state))
-	const saved = Validate.check(profile.LastSavedData, "Data", limitOf(state))
+	const wanted = Validate.check(stored(state, data), "Data", limitOf(state))
+	const saved = Validate.check(stored(state, profile.LastSavedData), "Data", limitOf(state))
 	if wanted == nil or saved == nil or wanted.text ~= saved.text then
 		return { ok = false, reason = "failed", message = "the release did not store the edit" }
 	end

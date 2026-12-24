@@ -4,6 +4,7 @@
 --- schema (clamp or reject as the field's policy says) and validated as storable; a refused write
 --- changes nothing and raises an error naming the path. `read()` returns a copy typed as the store's
 --- data shape; path writes change `profile.Data` in place, and the game still saves with `profile:save`.
+const Datatype = require("./Datatype")
 const Record = require("./Record")
 const Schema = require("./Schema")
 const Undo = require("./Undo")
@@ -100,7 +101,7 @@ const function related(a: { string | number }, b: { string | number }): boolean
 	return isPrefix(a, b) or isPrefix(b, a)
 end
 
-function Accessor.new(profile: any, schema: any, spawn: (...any) -> ()): Accessor<any>
+function Accessor.new(profile: any, schema: any, spawn: (...any) -> (), datatypes: boolean?): Accessor<any>
 	const entries: { Entry } = {}
 
 	const function getAt(parts: { string | number }): any
@@ -174,7 +175,8 @@ function Accessor.new(profile: any, schema: any, spawn: (...any) -> ()): Accesso
 		parent[key] = assigned
 		local problem: string? = if schema then Schema.check(schema, profile.Data) else nil
 		if problem == nil then
-			const encoded, refusal = Validate.check(profile.Data, "Data", math.huge, nil, false)
+			const stored = if datatypes == true and schema then Datatype.pack(schema, profile.Data) else profile.Data
+			const encoded, refusal = Validate.check(stored, "Data", math.huge, nil, false)
 			if encoded == nil then
 				problem = refusal
 			end

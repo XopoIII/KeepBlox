@@ -2,6 +2,7 @@
 --- One transaction run inside its lanes: the callback in caller order, its checks, the commit
 --- record, and the profile writes with their journals.
 const Call = require("./Call")
+const Datatype = require("./Datatype")
 const Lock = require("./Lock")
 const Migrate = require("./Migrate")
 const Once = require("./Once")
@@ -25,7 +26,11 @@ const lostHere: { [Session.Session]: boolean } = setmetatable({}, { __mode = "k"
 
 -- `data` as the data store stores it: a copy, at the plan's `write` version (see Migrate).
 const function stored(context: Session.Context, data: any): (any, string?)
-	return Migrate.store(context.plan, Record.copy(data))
+	const value, problem = Migrate.store(context.plan, Record.copy(data))
+	if value ~= nil and problem == nil and context.datatypes and context.plan.schema then
+		return Datatype.pack(context.plan.schema, value), nil
+	end
+	return value, problem
 end
 
 -- One lock-guarded write of `session`'s record, inside its lane (the caller holds it). Returns
@@ -67,7 +72,7 @@ const function write(
 	if data ~= nil then
 		const encoded = Validate.check(data, "Data")
 		if encoded then
-			Snapshots.stored(context, session, encoded, data)
+			Snapshots.stored(context, session, encoded, data, session.profile.Data)
 			-- The trade holds the lane, so no beat ran over it; a snapshot from before is older.
 			session.good = nil
 		end
@@ -156,7 +161,10 @@ function TxWork.run(
 		const after = Record.copy(session.profile.Data)
 		afters[index] = after
 		const label = if #sessions == 2 then (if index == 1 then "dataA" else "dataB") else `data{index}`
-		local _, refusal = Validate.check(after, label)
+		const checked = if context.datatypes and context.plan.schema
+			then Datatype.pack(context.plan.schema, after)
+			else after
+		local _, refusal = Validate.check(checked, label)
 		if refusal == nil and context.plan.schema then
 			refusal = Schema.check(context.plan.schema, after)
 		end

@@ -42,6 +42,9 @@ its place. That is why compression is opt-in above a threshold, for the profiles
 When Zstandard still cannot fit a profile in one key, opt-in sharding (`shard = { above = n }`) splits
 the JSON text into immutable slices in `"__KeepBlox_shards"` and commits a small manifest last.
 
+`bench/Datatypes` (`luneblox run bench/Datatypes`) compares packed Roblox datatype buffers with their
+plain table representation; each buffer pays the engine's JSON buffer wrapper.
+
 ## Retries while the data store fails
 
 `luneblox run bench/Retry` measures the gate on load retries (`src/Gate.luau`) in the simulator: each

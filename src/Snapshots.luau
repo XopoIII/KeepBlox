@@ -137,6 +137,7 @@ function Snapshots.take(
 			or (session.releasing and not final)
 			or session.trading
 			or session.storedSize > WALK_LIMIT
+			or context.datatypes == true
 		then
 			continue
 		end

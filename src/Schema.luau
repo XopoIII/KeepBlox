@@ -15,8 +15,9 @@
 --- (`reconcile`). Before every save it checks the data (`check`); a refusal names the path, as
 --- Validate does. Records are strict: a field the schema does not name is an error, unless the record
 --- is `open`. Defaults are checked against their own bounds when the schema is built.
-const Record = require("./Record")
 const SchemaAssign = require("./SchemaAssign")
+const SchemaCore = require("./SchemaCore")
+const SchemaExtras = require("./SchemaExtras")
 const SchemaRules = require("./SchemaRules")
 const SchemaTypes = require("./SchemaTypes")
 
@@ -28,32 +29,9 @@ type Options = SchemaTypes.Options
 
 const Schema = {}
 
-const function copy(value: any): any
-	return Record.copy(value)
-end
-
-const function policyOf(options: Options): Policy?
-	local policy: any = options.policy
-	if policy == nil and options.clamp == true then
-		policy = "clamp"
-	end
-	assert(
-		policy == nil or policy == "reject" or policy == "clamp",
-		`KeepBlox schema: policy is "reject" or "clamp", not "{tostring(policy)}"`
-	)
-	return policy
-end
-
-const function positiveCount(value: any, name: string): number?
-	if value == nil then
-		return nil
-	end
-	assert(
-		type(value) == "number" and value >= 0 and value == math.floor(value),
-		`KeepBlox schema: {name} must be a non-negative whole number`
-	)
-	return value
-end
+const build = SchemaCore.build
+const policyOf = SchemaCore.policyOf
+const positiveCount = SchemaCore.positiveCount
 
 --> Checks `value` against `node`. Returns nil, or the first problem with its path under `root`.
 function Schema.check(node: Node, value: any, root: string?): string?
@@ -67,69 +45,15 @@ function Schema.assign(node: Node, value: any, label: string?): (any?, string?)
 end
 
 --> A fresh copy of the default value of `node`.
-function Schema.default(node: Node): any
-	return copy(node.default)
-end
+Schema.default = SchemaCore.default
 
 --> Fills what `value` lacks with defaults, in place, and returns it (or the default, when it is nil).
 --> Present values are never changed, whatever they hold; `check` reports those.
-function Schema.reconcile(node: Node, value: any): any
-	if node.kind == "derived" then
-		return nil
-	elseif value == nil then
-		return Schema.default(node)
-	elseif type(value) ~= "table" then
-		return value
-	end
-	const kind = node.kind
-	if kind == "record" then
-		for name, field in node.fields :: { [string]: Node } do
-			if field.kind == "derived" then
-				value[name] = nil
-			else
-				value[name] = Schema.reconcile(field, value[name])
-			end
-		end
-	elseif kind == "flags" then
-		for _, name in node.names or {} do
-			if value[name] == nil then
-				value[name] = false
-			end
-		end
-	elseif kind == "array" or kind == "set" or kind == "map" then
-		for key, item in value do
-			value[key] = Schema.reconcile(node.item :: Node, item)
-		end
-	elseif kind == "timed" then
-		if value.value ~= nil then
-			value.value = Schema.reconcile(node.item :: Node, value.value)
-		end
-	elseif kind == "optional" then
-		return Schema.reconcile(node.item :: Node, value)
-	end
-	return value
-end
+Schema.reconcile = SchemaCore.reconcile
 
 --> Whether a `timed` field's value is still live at Unix time `now` (nil when expired). A value with
 --> no `expiresAt` never expires.
-function Schema.timedActive(node: Node, value: any, now: number): any?
-	if node.kind ~= "timed" or type(value) ~= "table" then
-		return nil
-	end
-	if value.expiresAt ~= nil and value.expiresAt <= now then
-		return nil
-	end
-	return value.value
-end
-
--- A node, with its default checked against its own rules.
-const function build(node: Node): Node
-	if node.kind ~= "optional" and node.kind ~= "any" and node.kind ~= "derived" then
-		const found = Schema.check(node, node.default, "default")
-		assert(found == nil, `KeepBlox schema: {found}`)
-	end
-	return table.freeze(node)
-end
+Schema.timedActive = SchemaCore.timedActive
 
 function Schema.number(options: Options?): Node
 	const o: Options = options or {}
@@ -216,64 +140,6 @@ function Schema.map(item: Node, options: Options?): Node
 	})
 end
 
---> A list of unique `item` values (unique deeply), at most `max` long. Stored as an array.
-function Schema.set(item: Node, options: Options?): Node
-	const o: Options = options or {}
-	return build({
-		kind = "set",
-		default = if o.default ~= nil then o.default else {},
-		item = item,
-		maxItems = positiveCount(o.max or o.maxItems, "max"),
-	})
-end
-
---> Named boolean flags, stored as a table `{ [name]: boolean }`.
-function Schema.flags(names: { string }, options: Options?): Node
-	assert(#names > 0, "KeepBlox schema: flags needs at least one name")
-	const values = {}
-	const unique = {}
-	const default = {}
-	for _, name in names do
-		assert(type(name) == "string" and #name > 0, "KeepBlox schema: a flag name is a non-empty string")
-		assert(not values[name], `KeepBlox schema: duplicate flag "{name}"`)
-		values[name] = true
-		table.insert(unique, name)
-		default[name] = false
-	end
-	const o: Options = options or {}
-	if type(o.default) == "table" then
-		for name, enabled in o.default do
-			default[name] = enabled
-		end
-	end
-	return build({ kind = "flags", default = default, values = values, names = unique })
-end
-
---> A number past double precision, stored as `{ m = mantissa, e = exponent }`.
-function Schema.big(options: Options?): Node
-	const o: Options = options or {}
-	const default = if o.default ~= nil then o.default else { m = 0, e = 0 }
-	return build({ kind = "big", default = default })
-end
-
---> A value with an optional expiry: stored as `{ value = item, expiresAt = Unix seconds | nil }`.
-function Schema.timed(item: Node, options: Options?): Node
-	const o: Options = options or {}
-	const initial = if o.default ~= nil then o.default else Schema.default(item)
-	return build({
-		kind = "timed",
-		default = { value = copy(initial), expiresAt = nil },
-		item = item,
-		ttl = positiveCount(o.ttl, "ttl"),
-	})
-end
-
---> A computed field: never stored or accepted from data; an accessor computes it on read.
-function Schema.derived(item: Node, compute: (data: any) -> any): Node
-	assert(type(compute) == "function", "KeepBlox schema: derived needs a compute function")
-	return build({ kind = "derived", default = nil, item = item, compute = compute })
-end
-
 --> `item`, or nil. Its default is nil.
 function Schema.optional(item: Node): Node
 	return build({ kind = "optional", default = nil, item = item })
@@ -284,5 +150,26 @@ function Schema.any(options: Options?): Node
 	const o: Options = options or {}
 	return build({ kind = "any", default = o.default })
 end
+
+--> Named boolean flags, stored as a table `{ [name]: boolean }`.
+Schema.flags = SchemaExtras.flags
+--> A list of unique `item` values (unique deeply), at most `max` long. Stored as an array.
+Schema.set = SchemaExtras.set
+--> A number past double precision, stored as `{ m = mantissa, e = exponent }`.
+Schema.big = SchemaExtras.big
+--> A value with an optional expiry: stored as `{ value = item, expiresAt = Unix seconds | nil }`.
+Schema.timed = SchemaExtras.timed
+--> A computed field: never stored or accepted from data; an accessor computes it on read.
+Schema.derived = SchemaExtras.derived
+
+--> Packed Roblox datatypes (opt-in with `datatypes = true` on the store).
+Schema.vector2 = SchemaExtras.vector2
+Schema.vector3 = SchemaExtras.vector3
+Schema.color3 = SchemaExtras.color3
+Schema.udim2 = SchemaExtras.udim2
+Schema.numberRange = SchemaExtras.numberRange
+Schema.datetime = SchemaExtras.datetime
+Schema.cframe = SchemaExtras.cframe
+Schema.enumItem = SchemaExtras.enumItem
 
 return Schema

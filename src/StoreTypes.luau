@@ -68,6 +68,9 @@ export type Options = {
 	--> Split profiles over `above` bytes across shard keys (see Shards). Off by default: only
 	--> servers with the same option can read them.
 	shard: Shards.Options?,
+	--> Pack fields declared as Roblox datatypes in the schema into tagged buffers (see Datatype).
+	--> Off by default: reading them needs a server with this option too.
+	datatypes: boolean?,
 	--> Limited stocks sold from every server without overselling (see Quantity).
 	quantities: { [string]: Quantity.Declaration }?,
 }

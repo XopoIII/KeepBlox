@@ -7,6 +7,7 @@
 --- holds the key, so it never races a live session. Kick the player first.
 const Call = require("./Call")
 const Codec = require("./Codec")
+const Datatype = require("./Datatype")
 const Losses = require("./Losses")
 const Migrate = require("./Migrate")
 const Record = require("./Record")
@@ -107,7 +108,10 @@ function Versions.read(context: Session.Context, key: string, version: string): 
 			if failure then
 				error(`KeepBlox: could not read version {version} of {key}: {message}`, 0)
 			end
-			return Codec.unpack(context.services.codec, raw)
+			const data = Codec.unpack(context.services.codec, raw)
+			return if context.datatypes and context.plan.schema
+				then Datatype.unpack(context.plan.schema, data)
+				else data
 		end)()
 		else nil
 end
@@ -134,8 +138,13 @@ function Versions.restore(context: Session.Context, key: string, version: string
 		end
 		oldPlain = loaded
 	end
-	if reportLosses and Codec.packed(old.Data) then
-		oldPlain = Codec.unpack(context.services.codec, oldPlain)
+	if reportLosses then
+		if Codec.packed(oldPlain) then
+			oldPlain = Codec.unpack(context.services.codec, oldPlain)
+		end
+		if context.datatypes and context.plan.schema then
+			oldPlain = Datatype.unpack(context.plan.schema, oldPlain)
+		end
 	end
 	const restoredData = if reportLosses then Record.copy(oldPlain) else nil
 	local beforeData: any = nil
@@ -147,13 +156,18 @@ function Versions.restore(context: Session.Context, key: string, version: string
 			return nil
 		end
 		if reportLosses and kind == "profile" then
-			if Shards.marker(value.Data) then
+			local plain: any = value.Data
+			if Shards.marker(plain) then
 				beforeData = nil
-			elseif Codec.packed(value.Data) then
-				const decoded, plain = pcall(Codec.unpack, context.services.codec, value.Data)
-				beforeData = Record.copy(if decoded then plain else value.Data)
 			else
-				beforeData = Record.copy(value.Data)
+				if Codec.packed(plain) then
+					const decoded, unpacked = pcall(Codec.unpack, context.services.codec, plain)
+					plain = if decoded then unpacked else plain
+				end
+				if context.datatypes and context.plan.schema then
+					plain = Datatype.unpack(context.plan.schema, plain)
+				end
+				beforeData = Record.copy(plain)
 			end
 		end
 		const record = if kind == "profile"

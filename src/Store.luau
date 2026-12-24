@@ -12,6 +12,7 @@
 --- session is released in parallel within the deadline.
 const Boards = require("./Boards")
 const Config = require("./Config")
+const Datatype = require("./Datatype")
 const Edit = require("./Edit")
 const Features = require("./Features")
 const Migrate = require("./Migrate")
@@ -51,14 +52,22 @@ function Store.new(name: string, options: Options): Store
 		(options.template == nil) ~= (options.schema == nil),
 		"KeepBlox: a store needs a template or a schema, and not both"
 	)
+	const plan = Migrate.plan(options.schema, options.version, options.migrations, options.writeVersion)
+	const datatypes = options.datatypes == true
+	if datatypes then
+		assert(options.schema, "KeepBlox: datatypes needs a schema")
+	elseif options.schema ~= nil and Datatype.uses(options.schema) then
+		error("KeepBlox: this schema declares Roblox datatypes; open the store with datatypes = true", 2)
+	end
 	const template = if options.schema then Schema.default(options.schema) else Record.copy(options.template)
+	const checkedTemplate = if datatypes then Datatype.pack(plan.schema, template) else template
 	assert(
-		type(template) == "table" and Validate.check(template, "template"),
+		type(template) == "table" and Validate.check(checkedTemplate, "template"),
 		"KeepBlox: the template must be storable"
 	)
-	const plan = Migrate.plan(options.schema, options.version, options.migrations, options.writeVersion)
 	const wipeGuard = WipeGuard.policy(options.wipeGuard)
-	const storedTemplate = Migrate.template(plan, template, Record.copy)
+	const migratedTemplate = Migrate.template(plan, template, Record.copy)
+	const storedTemplate = if datatypes then Datatype.pack(plan.schema, migratedTemplate) else migratedTemplate
 	const config = Config.resolve(options.config)
 	const studio = options.studio or "live"
 	assert(
@@ -97,6 +106,9 @@ function Store.new(name: string, options: Options): Store
 			end
 		end,
 	}
+	if datatypes then
+		base.datatypes = true
+	end
 	if options.shard then
 		const shard = Shards.options(options.shard)
 		assert(services.codec, "KeepBlox: these services cannot shard")

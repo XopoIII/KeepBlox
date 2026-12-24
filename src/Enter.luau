@@ -10,6 +10,7 @@
 const Apart = require("./Apart")
 const Codec = require("./Codec")
 const Config = require("./Config")
+const Datatype = require("./Datatype")
 const Import = require("./Import")
 const Inbox = require("./Inbox")
 const Lock = require("./Lock")
@@ -127,8 +128,14 @@ function Enter.session(
 		end
 		record.Data = settled
 	end
+	if context.datatypes and plan.schema then
+		record.Data = Datatype.unpack(plan.schema, record.Data)
+	end
 	-- The data as stored, before any migration: a profile that did not change is not written again.
-	const stored = if journal then nil else Validate.check(record.Data, "Data", nil, Validate.slicer(clock))
+	const storedInput = if context.datatypes and plan.schema
+		then Datatype.pack(plan.schema, record.Data)
+		else record.Data
+	const stored = if journal then nil else Validate.check(storedInput, "Data", nil, Validate.slicer(clock))
 	const migrated = Migrate.run(plan, record.Data, Migrate.stored(record))
 	if not migrated.ok then
 		-- Never hand out, or write back, data this server cannot make sense of.
@@ -156,7 +163,7 @@ function Enter.session(
 		handle = function(handler: Inbox.Handler)
 			session.inbox:handle(handler)
 		end,
-	}, plan.schema)
+	}, plan.schema, context.datatypes == true)
 	-- Migrated data is written at the first renewal, with its new schema version.
 	const encoded = if migrated.changed then nil else stored
 	session = {
@@ -204,7 +211,7 @@ function Enter.session(
 		base = nil :: Types.Base?,
 	}
 	if encoded then
-		Snapshots.stored(context, session, encoded, record.Data)
+		Snapshots.stored(context, session, encoded, record.Data, record.Data)
 	end
 	listener.session = session
 	session.inbox:receive(Messages.list(record))

@@ -150,6 +150,7 @@ is, so `KeepBlox.processReceipt(store, ...)` and a handler taking `KeepBlox.Prof
 | `leaderboardOptions` | `{ interval: number?, cache: number? }` | Seconds between one profile's board writes (default 60), and seconds a `leaderboard` answer is kept (default 60). |
 | `compress` | `{ above: number }` | Store profiles over `above` bytes compressed. Off by default: ProfileStore cannot read a compressed profile. See [Large profiles](/KeepBlox/guides/large-profiles/). |
 | `shard` | `{ above: number }` | Split profiles over `above` bytes across immutable keys in the `"__KeepBlox_shards"` scope, with a small manifest in the main key. Off by default: a server without `shard` refuses a sharded profile with `"sharded"`. See [Large profiles](/KeepBlox/guides/large-profiles/). |
+| `datatypes` | `boolean` | Pack schema-declared Roblox datatype fields into tagged buffers. Needs a `schema`; off by default, and every server reading the profiles needs it on. See [Packed Roblox datatypes](/KeepBlox/guides/schema-and-migrations/#packed-roblox-datatypes). |
 
 ### Wipe guard
 

@@ -277,6 +277,8 @@ declare namespace KeepBlox {
 		leaderboardOptions?: { interval?: number; cache?: number };
 		compress?: { above: number };
 		shard?: { above: number };
+		/** Pack schema-declared Roblox datatypes into tagged buffers; needs a schema. */
+		datatypes?: boolean;
 		quantities?: Record<string, QuantityDeclaration>;
 	}
 
@@ -415,6 +417,7 @@ declare namespace KeepBlox {
 		maxKeyLength?: number;
 		maxItems?: number;
 		ttl?: number;
+		precision?: "axis" | "quaternion" | "exact";
 	}
 
 	interface Schema {
@@ -431,6 +434,14 @@ declare namespace KeepBlox {
 		big(options?: SchemaOptions): SchemaNode;
 		timed(item: SchemaNode, options?: SchemaOptions): SchemaNode;
 		derived(item: SchemaNode, compute: (data: unknown) => unknown): SchemaNode;
+		vector2(options?: SchemaOptions): SchemaNode;
+		vector3(options?: SchemaOptions): SchemaNode;
+		color3(options?: SchemaOptions): SchemaNode;
+		udim2(options?: SchemaOptions): SchemaNode;
+		numberRange(options?: SchemaOptions): SchemaNode;
+		datetime(options?: SchemaOptions): SchemaNode;
+		cframe(options?: SchemaOptions): SchemaNode;
+		enumItem(enumType: string | Enum, options?: SchemaOptions): SchemaNode;
 		optional(item: SchemaNode): SchemaNode;
 		any(options?: SchemaOptions): SchemaNode;
 		check(node: SchemaNode, value: unknown, root?: string): string | undefined;

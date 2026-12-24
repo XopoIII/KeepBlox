@@ -1,5 +1,6 @@
 --!strict
 --- The pure check behind `Schema.check`: returns the first broken rule with its path.
+const Datatype = require("./Datatype")
 const Record = require("./Record")
 const SchemaTypes = require("./SchemaTypes")
 
@@ -60,6 +61,13 @@ local function problem(node: Node, value: any, path: Path, root: string): string
 			return `{where(path, root)}: expected a buffer, got {describe(value)}`
 		elseif node.maxLength and buffer.len(value) > node.maxLength then
 			return `{where(path, root)}: {buffer.len(value)} bytes, over the maximum {node.maxLength}`
+		end
+	elseif kind == "datatype" then
+		const expected = node.dtype :: string
+		if Datatype.kind(value) ~= expected then
+			return `{where(path, root)}: expected {expected}, got {describe(value)}`
+		elseif expected == "EnumItem" and node.enumName and Datatype.enumName(value) ~= node.enumName then
+			return `{where(path, root)}: expected an EnumItem of {node.enumName}, got {Datatype.enumName(value)}`
 		end
 	elseif kind == "big" then
 		if type(value) ~= "table" then

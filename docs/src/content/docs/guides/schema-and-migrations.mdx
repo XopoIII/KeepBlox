@@ -60,6 +60,10 @@ local store = KeepBlox.store("Profiles", { schema = schema })
 | `S.big(options)` | `{ m = mantissa, e = exponent }` past double precision | `{ m = 0, e = 0 }` |
 | `S.timed(item, options)` | `{ value = item, expiresAt = Unix seconds? }` | wrapped item default |
 | `S.derived(item, compute)` | computed from the whole profile data; never stored | absent |
+| `S.vector2` / `S.vector3` / `S.color3` / `S.udim2` | packed Roblox datatype (`datatypes = true`) | zero/identity value |
+| `S.numberRange` / `S.datetime` | packed Roblox datatype (`datatypes = true`) | `0..0` / epoch |
+| `S.cframe(options)` | `precision = "quaternion"` (29 B), `"exact"` (49 B), `"axis"` (13 B, position only) | identity |
+| `S.enumItem(enumName, options)` | `EnumItem` of that enum; default from `Enum` or options | first item / `Plastic` |
 | `S.optional(item)` | | nil (absent) |
 | `S.any(options)` | `default`; the value is not checked | nil |
 
@@ -110,6 +114,48 @@ assert(profile.Data.coins == 100)
   the accessor to that path or its children; it returns a connection with `disconnect()`.
 - The accessor changes `profile.Data` in place; `profile:save()` and `profile:release()` still store it
   as usual. Direct writes to `profile.Data` keep working and are checked on save as before.
+
+## Packed Roblox datatypes
+
+With `datatypes = true` on a schema store, fields declared with the datatype builders are stored as
+compact tagged buffers instead of plain tables. The schema declares which fields are packed; the codec
+only touches those fields. Buffers (tag + payload):
+
+| Field | Value | Bytes |
+|---|---|---:|
+| `S.vector2()` | `Vector2` | 9 |
+| `S.vector3()` | `Vector3` | 13 |
+| `S.color3()` | `Color3` | 13 |
+| `S.udim2()` | `UDim2` | 17 |
+| `S.numberRange()` | `NumberRange` | 9 |
+| `S.datetime()` | `DateTime` (milliseconds, f64) | 9 |
+| `S.cframe()` | `CFrame`, `precision = "quaternion"` | 29 |
+| `S.cframe({ precision = "exact" })` | `CFrame`, full 3x3 matrix | 49 |
+| `S.cframe({ precision = "axis" })` | `CFrame`, position only (13 B; rotation is identity) | 13 |
+| `S.enumItem("Material")` | `EnumItem` (type and item names) | variable |
+
+```lua
+const S = KeepBlox.schema
+const schema = S.record({
+	position = S.vector3(),
+	view = S.cframe({ precision = "exact" }),
+	material = S.enumItem("Material"),
+})
+const store = KeepBlox.store("Profiles", { schema = schema, datatypes = true })
+```
+
+The live `profile.Data` holds real Roblox datatypes; the stored record holds the buffers. Loading
+unpacks them before migrations and the schema check, and saving packs them before validation, so
+`store:edit`, `versions`, `readVersion`, `restore` and the typed accessor all see real datatypes.
+A server without `datatypes = true` (or the previous build, which sees buffers as plain buffers) cannot
+use those fields; open every server with the option. A schema declaring datatype fields refuses to
+open without `datatypes = true` rather than silently handing buffers to the game. Migrate an existing
+plain-table shape with a normal migration before turning datatypes on. Profiles in a datatypes store
+have no MemoryStore snapshots (the packed buffers rule snapshots out), so a crash loses at most
+`renewFallback` seconds for them. Each buffer carries the engine's JSON buffer wrapper, so packing
+pays off for larger records such as CFrames (in `bench/Datatypes.luau` 200 CFrames go from 19,404 B to
+15,201 B, -21.7%) while small Vector3/Color3 values may grow; measure your shape with that script
+before turning it on.
 
 ## Migrations
 

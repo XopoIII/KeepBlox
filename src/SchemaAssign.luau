@@ -2,6 +2,7 @@
 --- Write-time validation and coercion for an accessor's `set`/`update`: checks a value against its
 --- schema node, clamps or rejects bounds and string length according to the node's policy, and names
 --- the broken path exactly as `Schema.check` does. Invalid UTF-8 is always rejected.
+const Datatype = require("./Datatype")
 const Record = require("./Record")
 const SchemaTypes = require("./SchemaTypes")
 
@@ -115,6 +116,14 @@ local function assign(node: Node, value: any, path: Path, root: string): any
 			refuse(path, root, `expected a buffer, got {describe(value)}`)
 		elseif node.maxLength and buffer.len(value) > node.maxLength then
 			refuse(path, root, `{buffer.len(value)} bytes, over the maximum {node.maxLength}`)
+		end
+		return Record.copy(value)
+	elseif kind == "datatype" then
+		const expected = node.dtype :: string
+		if Datatype.kind(value) ~= expected then
+			refuse(path, root, `expected {expected}, got {describe(value)}`)
+		elseif expected == "EnumItem" and node.enumName and Datatype.enumName(value) ~= node.enumName then
+			refuse(path, root, `expected an EnumItem of {node.enumName}, got {Datatype.enumName(value)}`)
 		end
 		return Record.copy(value)
 	elseif kind == "big" then

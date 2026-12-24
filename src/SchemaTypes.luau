@@ -14,6 +14,7 @@ export type Kind =
 	| "big"
 	| "timed"
 	| "derived"
+	| "datatype"
 	| "optional"
 	| "any"
 
@@ -36,6 +37,9 @@ export type Node = {
 	read policy: Policy?,
 	read compute: ((data: any) -> any)?,
 	read ttl: number?,
+	read dtype: string?,
+	read precision: string?,
+	read enumName: string?,
 }
 
 export type Options = { [string]: any }
