@@ -22,6 +22,7 @@ const sidebar = [
 			'guides/schema-and-migrations',
 			'guides/purchases',
 			'guides/messages-and-edits',
+			'guides/open-cloud-and-offline',
 			'guides/trades',
 			'guides/shared-documents',
 			'guides/scheduled-jobs',

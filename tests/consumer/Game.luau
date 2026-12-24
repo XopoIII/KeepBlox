@@ -258,6 +258,12 @@ end)
 const metrics: KeepBlox.MetricsSnapshot = typed:metrics()
 const health: "healthy" | "degraded" | "outage" = metrics.health.state
 print(metrics.loads.total, metrics.saves.stored, metrics.durations.save.p99, health)
+const offline: KeepBlox.OfflineLoadResult = typed:loadOffline("u_1")
+if offline.ok then
+	print(offline.data.coins, offline.loadCount, offline.lastSavedAt)
+end
+const erased: KeepBlox.OfflineEraseResult = typed:erase("u_1")
+print(erased.ok)
 -- A purchase handler may name the shape too.
 const DT_SCHEMA = KeepBlox.schema.record({
 	position = KeepBlox.schema.vector3(),

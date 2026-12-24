@@ -85,6 +85,8 @@ export type RestoreOptions = Store.RestoreOptions
 export type ErrorKind = Report.ErrorKind
 --> What `store:metrics()` answers: counters, bounded percentiles, health and budgets.
 export type MetricsSnapshot = MetricsModule.Snapshot
+export type OfflineLoadResult = Store.OfflineLoadResult
+export type OfflineEraseResult = Store.OfflineEraseResult
 --> A purchase as `MarketplaceService.ProcessReceipt` hands it over, what `store:receipts` and
 --> `KeepBlox.processReceipt` take, and the name of the decision `store:receipts` answers with.
 export type Receipt = Receipts.Receipt

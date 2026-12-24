@@ -127,6 +127,20 @@ declare namespace KeepBlox {
 	type Restored =
 		| { ok: true; purchasesSince: string[]; losses?: Losses }
 		| { ok: false; reason: "inUse" | "notAProfile" | "noVersion" | "failed" | "sharded" };
+	type OfflineLoadResult =
+		| { ok: true; data: T; loadCount: number; lastSavedAt: number }
+		| {
+				ok: false;
+				reason: "none" | "foreign" | "sharded" | "shard" | "timeout" | "closing" | "newerSchema" | "migration" | "schema" | "failed";
+				message?: string;
+		  };
+	type OfflineEraseResult =
+		| { ok: true }
+		| {
+				ok: false;
+				reason: LoadFailure | "inUse" | "failed";
+				message?: string;
+		  };
 	type Sent = { ok: true } | { ok: false; reason: "full" | "foreign" | "failed" };
 	type EditResult<T> =
 		| { ok: true; data: T; applied?: boolean; losses?: Losses }
@@ -219,6 +233,10 @@ declare namespace KeepBlox {
 		/** The current period of a leaderboard with a period, by this server's clock. */
 		leaderboardPeriod(name: string): number | undefined;
 		metrics(): MetricsSnapshot;
+		loadOffline(key: string): OfflineLoadResult<T>;
+		export(key: string): OfflineLoadResult<T>;
+		updateOffline(key: string, change: (data: T) => void, options?: EditOptions): EditResult<T>;
+		erase(key: string): OfflineEraseResult;
 	}
 
 	interface LeaderboardQuery {

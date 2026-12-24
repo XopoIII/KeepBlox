@@ -320,6 +320,38 @@ idempotent: `applied` is `true` when this call made the change and `false` when 
 stored. It requires `features = { idempotency = true }` on the store. See
 [Messages and edits](/KeepBlox/guides/messages-and-edits/).
 
+### loadOffline, export
+
+```lua
+store:loadOffline(key: string): OfflineLoadResult
+store:export(key: string): OfflineLoadResult
+```
+
+Reads a stored profile (`key` 1 to 50 characters) without taking a lock or opening a session, for
+Open Cloud tasks and tools with no `Players`: `{ ok = true, data, loadCount, lastSavedAt }` or
+`{ ok = false, reason, message? }` (reasons `"none"`, `"foreign"`, `"sharded"`, `"shard"`,
+`"newerSchema"`, `"migration"`, `"schema"`, `"failed"`). The data is decoded, unpacked, migrated and
+reconciled, and returned as a copy. See
+[Open Cloud and offline tasks](/KeepBlox/guides/open-cloud-and-offline/).
+
+### updateOffline
+
+```lua
+store:updateOffline(key: string, change: (data) -> (), options: EditOptions?): EditResult
+```
+
+The offline-task spelling of [`edit`](#edit): a quiet claim and compare-and-set that refuses
+`"inUse"` while a live server holds the key.
+
+### erase
+
+```lua
+store:erase(key: string): { ok: true } | { ok: false, reason: string, message: string? }
+```
+
+Removes a stored key through the lock. Refuses with `"inUse"` while a server holds it; otherwise
+takes the quiet lock, removes the key and ends the session without writing it back.
+
 ### trade
 
 ```lua

@@ -84,6 +84,8 @@ fail (`tests/Mutate.luau`), and the save check is fuzzed against the store's enc
 - Releases you can roll back: migrations with a way back (`{ up, down }`) and `writeVersion`, so the
   release before reads everything, renames included. Lapis and DocumentService's `backwardsCompatible`
   covers only changes old code can read as they are.
+- Profile-less offline access for Open Cloud tasks: `store:loadOffline`, `export`, `updateOffline` and
+  `erase` use the same lock/CAS rules as live servers, while `versions` and `restore` work as before.
 - Purchases through `KeepBlox.processReceipt`, and version history with a safe restore that can name
   the purchases and top-level fields it takes back (`reportLosses`). Optional compression and opt-in
   sharding for large profiles, and Studio modes that never touch live data.

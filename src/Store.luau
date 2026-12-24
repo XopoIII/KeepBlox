@@ -1,15 +1,5 @@
 --!strict
---- A store: the profiles of one data store, and the loop that keeps their leases alive.
----
----     const store = KeepBlox.store("Profiles", { template = { coins = 0 } })
----     const result = store:load(`u_{player.UserId}`, { cancel = function() return not player.Parent end })
----     if not result.ok then player:Kick(`Data failed to load ({result.reason})`) return end
----     const profile = result.profile
----
---- Every open session is written every `renew` seconds, one profile at a time and spread over the
---- interval. The write renews the lease and saves the data if it changed. The loop waits when the
---- server's data store budget is spent, so loads and releases are not starved. On shutdown every
---- session is released in parallel within the deadline.
+--- A store: the profiles of one data store, their renewals, shutdown and offline helpers.
 const Boards = require("./Boards")
 const Config = require("./Config")
 const Datatype = require("./Datatype")
@@ -17,6 +7,7 @@ const Edit = require("./Edit")
 const Features = require("./Features")
 const Metrics = require("./Metrics")
 const Migrate = require("./Migrate")
+const Offline = require("./Offline")
 const Open = require("./Open")
 const Opening = require("./Opening")
 const Profile = require("./Profile")
@@ -43,6 +34,8 @@ export type LoadOptions = StoreTypes.LoadOptions
 export type LoadResult<T = any> = StoreTypes.LoadResult<T>
 export type LoadFailure = StoreTypes.LoadFailure
 export type RestoreOptions = StoreTypes.RestoreOptions
+export type OfflineLoadResult = StoreTypes.OfflineLoadResult
+export type OfflineEraseResult = StoreTypes.OfflineEraseResult
 export type Store<T = any> = StoreTypes.Store<T>
 
 const Store = {}
@@ -261,6 +254,23 @@ function Store.new(name: string, options: Options): Store
 		end,
 		edit = function(_: Store, key: string, edit: (data: any) -> (), editOptions: Edit.Options?): Edit.Result
 			return Edit.run(state, key, edit, editOptions)
+		end,
+		loadOffline = function(_: Store, key: string): Offline.LoadResult
+			return Offline.load(state, key)
+		end,
+		export = function(_: Store, key: string): Offline.LoadResult
+			return Offline.load(state, key)
+		end,
+		updateOffline = function(
+			_: Store,
+			key: string,
+			change: (data: any) -> (),
+			editOptions: Edit.Options?
+		): Edit.Result
+			return Edit.run(state, key, change, editOptions)
+		end,
+		erase = function(_: Store, key: string): Offline.EraseResult
+			return Offline.erase(state, key)
 		end,
 		profiles = function(_: Store): { [string]: Profile.Profile }
 			const open = {}

@@ -8,6 +8,7 @@ const Features = require("./Features")
 const Import = require("./Import")
 const Metrics = require("./Metrics")
 const Migrate = require("./Migrate")
+const Offline = require("./Offline")
 const Open = require("./Open")
 const Profile = require("./Profile")
 const Quantity = require("./Quantity")
@@ -81,6 +82,8 @@ export type LoadResult<T = any> = Open.LoadResult<T>
 export type LoadFailure = Open.Failure
 export type RestoreOptions = Versions.RestoreOptions
 export type MetricsSnapshot = Metrics.Snapshot
+export type OfflineLoadResult = Offline.LoadResult
+export type OfflineEraseResult = Offline.EraseResult
 
 --> `T` is the shape of the profiles' data: `Store` alone is a store of `any`.
 export type Store<T = any> = {
@@ -127,6 +130,19 @@ export type Store<T = any> = {
 	leaderboardPeriod: (self: Store<T>, name: string) -> number?,
 	--> Counters, duration percentiles over a bounded window, service health and request budgets.
 	metrics: (self: Store<T>) -> Metrics.Snapshot,
+	--> Reads a stored profile without a session or Player (Open Cloud tasks). Returns a copy.
+	loadOffline: (self: Store<T>, key: string) -> Offline.LoadResult,
+	--> Exports a stored profile's data as a copy, like `loadOffline` (Open Cloud tasks).
+	export: (self: Store<T>, key: string) -> Offline.LoadResult,
+	--> Updates a stored profile through the quiet lock/compare-and-set, like `edit` (Open Cloud).
+	updateOffline: (
+		self: Store<T>,
+		key: string,
+		change: (data: T) -> (),
+		options: Edit.Options?
+	) -> Edit.Result,
+	--> Erases a stored key through the lock; refuses with "inUse" while a server holds it.
+	erase: (self: Store<T>, key: string) -> Offline.EraseResult,
 }
 
 return {}

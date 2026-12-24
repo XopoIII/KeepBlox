@@ -1,0 +1,61 @@
+---
+title: Open Cloud and offline tasks
+description: Read, update, export, restore and erase saved profiles from a task with no Players, using the same locks and record format.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+A KeepBlox task does not need a `Players` service, a `Player`, or a session. Open the same store in a
+plain Luau script running through Open Cloud or a server-side tool, then use the offline methods:
+
+```lua
+const KeepBlox = require(path.to.KeepBlox)
+const store = KeepBlox.store("Profiles", { template = TEMPLATE })
+
+-- Read a copy without claiming the key or opening a session.
+const current = store:loadOffline(`u_{userId}`)
+if current.ok then
+	print(current.data.coins, current.loadCount, current.lastSavedAt)
+end
+
+-- Update it: a quiet claim/compare-and-set, the same as store:edit.
+const updated = store:updateOffline(`u_{userId}`, function(data)
+	data.coins += 100
+end)
+if not updated.ok then
+	warn(updated.reason, updated.message)
+end
+
+-- Versions and restores work offline as well.
+local versions = store:versions(`u_{userId}`)
+store:restore(`u_{userId}`, versions[#versions].version)
+
+-- Export a copy, or erase the key (through the lock).
+const copy = store:export(`u_{userId}`)
+const erased = store:erase(`u_{userId}`)
+```
+
+## Methods
+
+| Call | What it does |
+|---|---|
+| `store:loadOffline(key)` | Reads and decodes a stored profile without taking a lock or creating a session. Returns `{ ok = true, data, loadCount, lastSavedAt }` or `{ ok = false, reason, message? }` with `"none"` for a missing key, `"foreign"` for a non-profile value, shard/schema/migration refusals, or `"failed"` if the read or codec failed. Data is decoded, unpacked (codec, shards, datatypes), migrated, reconciled (template stores) and returned as a copy. Reading does not change the key. |
+| `store:export(key)` | The same read as `loadOffline`, named for backups and Open Cloud exports. |
+| `store:updateOffline(key, change, options?)` | Equivalent to `store:edit`: claims a key nobody holds with a quiet lock, applies `change`, stores and releases it; a live owner is left alone and the answer is `"inUse"` (send a `store:message` if the player is online). Supports `id` for idempotent edits when `features = { idempotency = true }`. |
+| `store:erase(key)` | Removes a key. Refuses with `"inUse"` while any server holds it; otherwise takes the quiet lock, removes the key and ends the session without writing anything back. Returns `{ ok = true }` or `{ ok = false, reason, message? }`. |
+| `store:versions`, `store:readVersion`, `store:restore` | Work without a session; `restore` is a compare-and-set and refuses while a live session holds the key. |
+
+## Locks and races
+
+Offline updates (`updateOffline`, `edit`), restores and erases use the same record lock as a live
+server: a live owner is never kicked by an offline call, and a key is never overwritten while another
+server holds it. `loadOffline` and `export` are lock-free snapshots of what the data store holds; a
+concurrent write may land after they read, so use them for reporting or backups, not as the base of a
+write. Two concurrent offline updates cannot both silently succeed: one gets the key and the other
+gets `"inUse"` (or waits for a dead owner's lease to expire first).
+
+<Aside>
+A profile stored with opt-in features needs the same options on the task's store: `compress`,
+`shard`, and `datatypes`. A task with a different schema version follows the same migration and
+`"newerSchema"` rules as a live server.
+</Aside>
