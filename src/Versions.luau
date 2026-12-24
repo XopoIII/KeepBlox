@@ -11,6 +11,7 @@ const Losses = require("./Losses")
 const Migrate = require("./Migrate")
 const Record = require("./Record")
 const Session = require("./Session")
+const Shards = require("./Shards")
 
 export type Version = {
 	version: string,
@@ -35,9 +36,10 @@ export type Query = {
 --> restore removed or changed, and the purchase ids it took back.
 --> `noVersion`: the key has no such version now. A version is overwritten by later writes in its UTC
 --> hour, and an id that is not well formed names none (both seen live).
+--> `sharded`: the version needs `shard` enabled to read its chunks.
 export type Restored =
 	{ ok: true, purchasesSince: { string }, losses: Losses.Losses? }
-	| { ok: false, reason: "inUse" | "notAProfile" | "noVersion" | "failed" }
+	| { ok: false, reason: "inUse" | "notAProfile" | "noVersion" | "failed" | "sharded" }
 
 export type RestoreOptions = {
 	--> Compare the current data with the restored data, and name the top-level fields it removed or
@@ -100,7 +102,13 @@ function Versions.read(context: Session.Context, key: string, version: string): 
 		error(`KeepBlox: could not read version {version} of {key}: {value}`, 2)
 	end
 	return if status == "found" and Record.classify(value) == "profile"
-		then Codec.unpack(context.services.codec, value.Data)
+		then (function(): any
+			const raw, failure, message = Shards.read(context, key, value.Data)
+			if failure then
+				error(`KeepBlox: could not read version {version} of {key}: {message}`, 0)
+			end
+			return Codec.unpack(context.services.codec, raw)
+		end)()
 		else nil
 end
 
@@ -118,7 +126,18 @@ function Versions.restore(context: Session.Context, key: string, version: string
 	end
 	const clock = context.services.clock
 	const reportLosses = options ~= nil and options.reportLosses == true
-	const restoredData = if reportLosses then Record.copy(old.Data) else nil
+	local oldPlain: any = old.Data
+	if Shards.marker(old.Data) then
+		const loaded, failure = Shards.read(context, key, old.Data)
+		if failure then
+			return { ok = false, reason = if failure == "sharded" then "sharded" else "failed" } :: Restored
+		end
+		oldPlain = loaded
+	end
+	if reportLosses and Codec.packed(old.Data) then
+		oldPlain = Codec.unpack(context.services.codec, oldPlain)
+	end
+	const restoredData = if reportLosses then Record.copy(oldPlain) else nil
 	local beforeData: any = nil
 	local outcome: Restored? = nil
 	const ok = Call.update(clock, context.config.callTimeout, context.dataStore, key, function(value: any): any
@@ -128,7 +147,14 @@ function Versions.restore(context: Session.Context, key: string, version: string
 			return nil
 		end
 		if reportLosses and kind == "profile" then
-			beforeData = Record.copy(value.Data)
+			if Shards.marker(value.Data) then
+				beforeData = nil
+			elseif Codec.packed(value.Data) then
+				const decoded, plain = pcall(Codec.unpack, context.services.codec, value.Data)
+				beforeData = Record.copy(if decoded then plain else value.Data)
+			else
+				beforeData = Record.copy(value.Data)
+			end
 		end
 		const record = if kind == "profile"
 			then value

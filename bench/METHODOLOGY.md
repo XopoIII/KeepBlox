@@ -31,8 +31,9 @@ numbers rather than an opinion.
 **Large profiles.** `luneblox run bench/Large` writes one 6 MiB string of random printable ASCII
 (which does not compress below the limit) and one 6 MiB repeated string through each library, releases
 the session, loads it on a second server, and compares the string byte for byte. KeepBlox runs with
-`compress = { above = 100_000 }`; the others use their default configuration. *Bytes written* is the
-JSON size of every data store value the first server committed, including shards and retries.
+`compress = { above = 100_000 }` and, in a second row, with `shard = { above = 3_000_000 }` as well;
+the others use their default configuration. *Bytes written* is the JSON size of every data store value
+the first server committed, including shards and retries.
 
 **The scenarios** (`tests/sim/Scenarios.luau`, and `tests/sim/Beatless.luau` for the ones with no
 MemoryStore at all): a player leaves and rejoins elsewhere (`rejoin`), arrives on another server before

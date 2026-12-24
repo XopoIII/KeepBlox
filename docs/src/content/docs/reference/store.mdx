@@ -138,6 +138,7 @@ is, so `KeepBlox.processReceipt(store, ...)` and a handler taking `KeepBlox.Prof
 | `leaderboards` | `{ [string]: ((data) -> number?) \| { read, period } }` | Boards mirrored to ordered data stores. See [Leaderboards](/KeepBlox/guides/leaderboards/). |
 | `leaderboardOptions` | `{ interval: number?, cache: number? }` | Seconds between one profile's board writes (default 60), and seconds a `leaderboard` answer is kept (default 60). |
 | `compress` | `{ above: number }` | Store profiles over `above` bytes compressed. Off by default: ProfileStore cannot read a compressed profile. See [Large profiles](/KeepBlox/guides/large-profiles/). |
+| `shard` | `{ above: number }` | Split profiles over `above` bytes across immutable keys in the `"__KeepBlox_shards"` scope, with a small manifest in the main key. Off by default: a server without `shard` refuses a sharded profile with `"sharded"`. See [Large profiles](/KeepBlox/guides/large-profiles/). |
 
 ### Wipe guard
 

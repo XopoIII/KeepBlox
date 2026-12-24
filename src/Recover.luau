@@ -16,6 +16,7 @@ const Lease = require("./Lease")
 const Lock = require("./Lock")
 const Once = require("./Once")
 const Record = require("./Record")
+const Shards = require("./Shards")
 const Snapshots = require("./Snapshots")
 const Spare = require("./Spare")
 const Types = require("./Types")
@@ -41,9 +42,20 @@ function Recover.run(
 	end
 	-- Edits apply only to the data they were made against (see Snapshots). A whole snapshot needs none
 	-- of the stored data, so it is not lost with a record this server cannot unpack.
-	const data = if snapshot.p == nil
-		then snapshot.d
-		else Snapshots.data(snapshot, Codec.unpack(context.services.codec, record.Data))
+	local data: any = nil
+	if snapshot.p == nil then
+		data = snapshot.d
+	else
+		local plain = record.Data
+		if Shards.marker(plain) then
+			const loaded, failure = Shards.read(context, key, plain)
+			if failure then
+				return record, false
+			end
+			plain = loaded
+		end
+		data = Snapshots.data(snapshot, Codec.unpack(context.services.codec, plain))
+	end
 	if data == nil then
 		context.report(
 			key,

@@ -25,6 +25,7 @@ const Config = require("../Config")
 const MockServices = require("../MockServices")
 const Record = require("../Record")
 const Services = require("../Services")
+const Shards = require("../Shards")
 const Store = require("../Store")
 const Types = require("./Types")
 
@@ -160,7 +161,7 @@ function Compat.withServices(given: Services.Services?): Types.Module
 		function store.GetAsync(_: any, key: string, version: string?): any
 			const handle = dataStore()
 			const value = if version then handle:GetVersionAsync(key, version) else handle:GetAsync(key, false)
-			if Record.classify(value) ~= "profile" then
+			if Record.classify(value) ~= "profile" or Shards.marker(value.Data) then
 				return nil
 			end
 			return CompatProfile.view(value, template, engine(), function(data: any)

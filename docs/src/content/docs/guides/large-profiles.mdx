@@ -62,6 +62,41 @@ not saved: Data: about 5200000 bytes, still over the 4194304 byte limit when com
 - `above` must be a positive number of bytes, and the store needs the engine's compression (the real
   services have it).
 
+## Sharding
+
+```lua
+const store = KeepBlox.store("Profiles", {
+	template = TEMPLATE,
+	shard = { above = 3_000_000 },
+})
+```
+
+With `shard = { above = n }`, a profile whose data is over `n` bytes (or over the 4 MB key limit) and is
+not stored compressed is split across immutable shard keys in the scope `"__KeepBlox_shards"`. The main
+key's `Data` becomes a small manifest
+`{ __KeepBlox = "shards", v = 1, n = count, g = generation, z = textLength }`; each shard holds one
+slice of the profile's JSON text (chunks split on UTF-8 boundaries, so buffers and Unicode are kept).
+Small profiles stay as they are.
+
+- **Opt-in, and every server needs it.** A KeepBlox without `shard` refuses to load a sharded profile
+  with `"sharded"`, gives the key back, and leaves the manifest and its shards untouched. ProfileStore
+  sees only the manifest table and does not understand it. Turn sharding on only after every server
+  runs a KeepBlox that has it.
+- **Shards first, manifest last.** A save writes the new generation's shards and then commits the
+  manifest in the lock-guarded write of the main key. A crash or a failed write leaves the previous
+  manifest and its data in place; new unreferenced shards are harmless garbage.
+- **History keeps its shards.** `versions`, `readVersion` and `restore` work on sharded data. Old
+  generations are not deleted automatically, because a backup version of the main key still points at
+  them; the space they use is the price of keeping that history restorable.
+- **Shrinking returns to one key.** Change the data or edit it below `above` and the next save stores it
+  directly in the main key again, so turning sharding off afterwards is possible once no sharded
+  profile remains.
+- **With compression too**, compression is tried first: if the compressed value fits one key it is
+  stored as `zstd1`; otherwise the raw data is sharded. `shard` needs the engine's codec (the real
+  services have it).
+- **Trades stay within one key.** `store:trade` and `store:tx` write their journal into the main key, so
+  data over the 4 MB limit cannot take part in a trade; a sharded profile that fits under 4 MB can.
+
 ## The engine's write
 
 Roblox serializes the value on the server's thread when `UpdateAsync` is called. That cost belongs to

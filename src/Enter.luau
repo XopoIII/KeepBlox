@@ -22,6 +22,7 @@ const Recover = require("./Recover")
 const Report = require("./Report")
 const Serial = require("./Serial")
 const Session = require("./Session")
+const Shards = require("./Shards")
 const Signal = require("./Signal")
 const Snapshots = require("./Snapshots")
 const Trade = require("./Trade")
@@ -29,7 +30,7 @@ const Types = require("./Types")
 const Upkeep = require("./Upkeep")
 const Validate = require("./Validate")
 
-export type Failure = "timeout" | "newerSchema" | "migration" | "schema"
+export type Failure = "timeout" | "closing" | "newerSchema" | "migration" | "schema" | "sharded" | "shard"
 
 --> `message` is for `store.onError`, once the key has been given back.
 export type Result = { ok: true, session: Session.Session } | { ok: false, reason: Failure, message: string? }
@@ -85,6 +86,15 @@ function Enter.session(
 	const clock = services.clock
 	const plan = state.plan
 	local record = taken.record
+	-- A server without sharding refuses a sharded profile before recovering a dead owner's beat or
+	-- touching anything; a server with it reads the chunks after recovery, when they are still needed.
+	if Shards.marker(record.Data) and context.shard == nil then
+		return {
+			ok = false,
+			reason = "sharded",
+			message = "this profile is sharded, and this store does not enable sharding",
+		}
+	end
 	-- A trade its last server did not finish is settled before anything else (see Trade); otherwise a
 	-- server that died may have left newer play in MemoryStore (see Recover).
 	const journal = Record.ours(record.MetaData).trade
@@ -101,6 +111,13 @@ function Enter.session(
 	else
 		-- A profile in a trade has no snapshot (see Lease): nothing of its last owner is left to store.
 		taken.previous = nil
+	end
+	if Shards.marker(record.Data) then
+		const loaded, shardFailure, shardMessage = Shards.read(context, key, record.Data)
+		if shardFailure then
+			return { ok = false, reason = shardFailure :: any, message = shardMessage }
+		end
+		record.Data = loaded
 	end
 	record.Data = Codec.unpack(services.codec, record.Data)
 	if journal then

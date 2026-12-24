@@ -47,18 +47,29 @@ const Snapshots = {}
 Snapshots.WALK_LIMIT = WALK_LIMIT
 
 --> Notes that the store now holds `data` (as stored: at the plan's `write` version, maybe packed), whose
---> encoding is `encoded`. A copy of it is kept to make snapshot edits against, when it is small enough.
-function Snapshots.stored(context: Types.Context, session: Types.Session, encoded: Validate.Encoded, data: any)
+--> encoding is `encoded`. `plain`, when given, is the same data before compression or sharding. A copy
+--> of it is kept to make snapshot edits against, when it is small enough.
+function Snapshots.stored(
+	context: Types.Context,
+	session: Types.Session,
+	encoded: Validate.Encoded,
+	data: any,
+	plain: any?
+)
 	const text = encoded.text
 	session.uncertain = false
 	session.storedText = text
 	session.storedSize = encoded.size
 	--> No text means a profile too large to snapshot: its next save is compared against this copy.
-	session.storedCopy = if text == nil then data else nil
+	session.storedCopy = if text == nil then plain or data else nil
 	session.base = if text ~= nil
 			and encoded.size <= WALK_LIMIT
 			and data ~= nil
-		then { text = text, data = Record.copy(Codec.unpack(context.services.codec, data)), print = nil }
+		then {
+			text = text,
+			data = Record.copy(if plain ~= nil then plain else Codec.unpack(context.services.codec, data)),
+			print = nil,
+		}
 		else nil
 end
 

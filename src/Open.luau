@@ -25,6 +25,7 @@ const LetGo = require("./LetGo")
 const Lock = require("./Lock")
 const Opening = require("./Opening")
 const Profile = require("./Profile")
+const Report = require("./Report")
 const Session = require("./Session")
 const Settle = require("./Settle")
 const Upkeep = require("./Upkeep")
@@ -41,7 +42,7 @@ export type LoadOptions = {
 	quiet: boolean?,
 }
 
-export type Failure = Claim.Failure | "open" | "newerSchema" | "migration" | "schema"
+export type Failure = Claim.Failure | "open" | "newerSchema" | "migration" | "schema" | "sharded" | "shard"
 
 export type LoadResult<T = any> = { ok: true, profile: Profile.Profile<T> } | { ok: false, reason: Failure }
 
@@ -147,7 +148,10 @@ const function open(
 		drop()
 		state.opening[key] = nil
 		if entered.message then
-			state.onError:fire(key, entered.message, "migration")
+			const kind: Report.ErrorKind = if entered.reason == "sharded" or entered.reason == "shard"
+				then "load"
+				else "migration"
+			state.onError:fire(key, entered.message, kind)
 		end
 		return { ok = false, reason = entered.reason }
 	end

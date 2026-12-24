@@ -30,6 +30,9 @@ end
 
 --> The data `stored` holds: unpacked when compressed, as it is otherwise.
 function Codec.unpack(codec: Services.Codec?, stored: any): any
+	if type(stored) == "table" and stored.__KeepBlox == "shards" then
+		error("KeepBlox: this profile is sharded, and this server does not enable sharding", 0)
+	end
 	if not Codec.packed(stored) then
 		return stored
 	end

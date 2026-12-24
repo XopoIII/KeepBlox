@@ -184,7 +184,7 @@ Spec.test("Lessons: a load does not trust a stale local DataStore cache (Lyra#23
 	Sim.run(world.scheduler, "B", function()
 		loadedB = b:load("u_1")
 		if loadedB.ok then
-			loadedB.profile:release()
+			(loadedB.profile :: any):release()
 		end
 	end, world.scheduler.now + 10)
 	assert(loadedB and loadedB.ok, `B loaded ({(loadedB and loadedB.reason)})`)

@@ -184,6 +184,13 @@ end
 
 const ADAPTERS: { { name: string, adapter: Adapter.Adapter } } = {
 	{ name = "KeepBlox (compress)", adapter = KeepBloxAdapter.with(nil, { compress = { above = 100_000 } }) },
+	{
+		name = "KeepBlox (compress + shard)",
+		adapter = KeepBloxAdapter.with(nil, {
+			compress = { above = 100_000 },
+			shard = { above = 3_000_000 },
+		}),
+	},
 	{ name = "Lyra", adapter = LyraAdapter },
 	{ name = "Scribe", adapter = ScribeAdapter },
 	{ name = "Strata", adapter = StrataAdapter },

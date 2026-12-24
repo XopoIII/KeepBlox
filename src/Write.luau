@@ -21,6 +21,7 @@ const Once = require("./Once")
 const Record = require("./Record")
 const Repair = require("./Repair")
 const Schema = require("./Schema")
+const Shards = require("./Shards")
 const Snapshots = require("./Snapshots")
 const Types = require("./Types")
 const Validate = require("./Validate")
@@ -76,12 +77,11 @@ function Write.run(
 			storable, turned = Migrate.store(plan, Record.copy(snapshot))
 		end
 	end
-	-- A compressing store checks the size of what it stores (Codec), not of the data in memory. A
-	-- profile too large to snapshot is compared against its last stored copy, so its check builds no
-	-- text: the text of a 1 MB profile is a megabyte of garbage on every save.
-	const wantText = context.compress ~= nil or session.storedSize <= Snapshots.WALK_LIMIT
+	-- A large store's check allows the full size and compares large unchanged data without text.
+	const elevated = context.compress ~= nil or context.shard ~= nil
+	const wantText = elevated or session.storedSize <= Snapshots.WALK_LIMIT
 	local encoded: Validate.Encoded?, problem: string? =
-		Validate.check(storable, "Data", if context.compress then math.huge else nil, Validate.slicer(clock), wantText)
+		Validate.check(storable, "Data", if elevated then math.huge else nil, Validate.slicer(clock), wantText)
 	local repairing = false
 	if turned then
 		encoded, problem = nil, turned
@@ -90,13 +90,7 @@ function Write.run(
 		const repaired = Record.copy(storable)
 		const fixes = Repair.run(repaired, "Data")
 		const again = if #fixes > 0
-			then Validate.check(
-				repaired,
-				"Data",
-				if context.compress then math.huge else nil,
-				Validate.slicer(clock),
-				wantText
-			)
+			then Validate.check(repaired, "Data", if elevated then math.huge else nil, Validate.slicer(clock), wantText)
 			else nil
 		if again then
 			const note = `stored with a repair: {fixes[1]}{if #fixes > 1 then ` (and {#fixes - 1} more)` else ""}`
@@ -190,7 +184,14 @@ function Write.run(
 			or session.uncertain
 			or session.clearJournal
 		if not automatic or urgent or clock.now() - session.lastDataWrite >= spacing then
-			data, problem = Codec.pack(context.services.codec, context.compress, storable, encoded)
+			local failed = false
+			data, problem, failed = Shards.pack(context, session.key, storable, encoded, context.compress)
+			if failed then
+				session.lastWrite = clock.now()
+				context.report(session.key, `save failed: {problem}`, "save")
+				Snapshots.forget(session)
+				return "failed"
+			end
 			if problem and problem ~= session.lastProblem then
 				session.lastProblem = problem
 				context.report(session.key, `not saved: {problem}`, "refused")
@@ -247,7 +248,7 @@ function Write.run(
 		session.clearJournal = false
 	end
 	if data ~= nil and encoded then
-		Snapshots.stored(context, session, encoded, data)
+		Snapshots.stored(context, session, encoded, data, storable)
 		session.lastDataWrite = clock.now()
 	end
 	if data ~= nil then
@@ -260,7 +261,7 @@ function Write.run(
 	-- What the store holds now, uncompressed: the snapshot just written, or what already was.
 	const saved = if data ~= nil
 		then snapshot
-		elseif Codec.packed(result.record.Data) then profile.LastSavedData
+		elseif Codec.packed(result.record.Data) or Shards.marker(result.record.Data) then profile.LastSavedData
 		else result.record.Data
 	profile.LastSavedData = Record.copy(saved)
 	const handed = not release and result.handOver

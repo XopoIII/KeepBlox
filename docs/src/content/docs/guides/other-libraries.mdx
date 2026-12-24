@@ -92,6 +92,7 @@ explains the difference and what KeepBlox does at each step.
 | Atomic trades between players | DocS#127, ProfileStore findings #9 | `store:trade(a, b, fn)`: both or neither, whatever dies when, via a trade record and journals | `tests/unit/Trade.luau` (a crash after every write, a lost answer, 40 seeds of failures) |
 | Shared, unlocked documents (guilds, clans, global keys) | Lapis#58, DocS#89, PStore p3 #55-59 | `KeepBlox.shared`: `update` in one UpdateAsync from any server, `watch` for changes | `tests/unit/Shared.luau` |
 | Compression for large profiles | PStore#7, DocS#112, PS#24 | `compress = { above = n }`, Zstandard through EncodingService; opt-in because ProfileStore cannot read it | `tests/unit/Codec.luau` |
+| Sharding past 4 MB | Lyra, PS p40 #848 | `shard = { above = n }`: JSON split across immutable keys in `"__KeepBlox_shards"`, shards written first and a manifest committed through the lock; old generations kept for `versions`/`restore`; a no-shard server refuses with `"sharded"` and leaves the key untouched | `tests/unit/Shards.luau`, `bench/Large.md` |
 | Rollback to an old version | PStore p6 #108, DataKeep#4 | `versions`, `readVersion`, `restore` (refused while a server holds the key); `restore` names the purchases it took back (`purchasesSince`), which stay granted, so support can make them good | `tests/unit/Versions.luau`, `Receipts: a restore names the purchases granted since the version it brings back` |
 | Saved / ended / error signals | PS#5, PS#11, DocS#107, Lapis#38 | `onSaving`, `onSaved`, `onEnded(reason)`, `store.onError` | `tests/unit/Store.luau` |
 | UserIds for GDPR | DS2#143, Lapis#21 | `addUserId` / `removeUserId`, kept through imports | `tests/unit/Import.luau` |
@@ -157,8 +158,10 @@ outside the storage path:
   writes and 123.4 MemoryStore units per player-hour, and 40 opens hit library errors across the
   scenarios. Its differentiator is automatic sharding: in `bench/Large.md` a 6 MiB random profile is
   stored and read back byte for byte (3 writes, 6.8 MiB written), while ProfileStore, Scribe and
-  Strata cannot store it and KeepBlox's default compression refuses it; KeepBlox stores a 6 MiB
-  repeated profile in 1,593 bytes. Its transaction protocol is a two-phase marker and JSON patch over
+  Strata cannot store it and KeepBlox's compression alone refuses it. KeepBlox now has opt-in sharding
+  too (`shard = { above = n }`, tested in `tests/unit/Shards.luau`): a 6 MiB random profile is stored
+  and read back byte for byte (7 writes, 6.4 MiB written), while a 6 MiB repeated profile still
+  compresses to 1,594 bytes. Its transaction protocol is a two-phase marker and JSON patch over
   loaded sessions; KeepBlox's `trade`/`tx` already cover the same-server cases with crash tests.
 - **Strata 2.0.0** ships only as a released `.rbxm` and is a typed node and replication layer over
   ProfileStore, so its storage numbers are ProfileStore's. Version 2 adds computed, transient and

@@ -9,6 +9,7 @@ const Record = require("./Record")
 const Report = require("./Report")
 const Serial = require("./Serial")
 const Services = require("./Services")
+const Shards = require("./Shards")
 
 export type Context = {
 	--> The store's name (its data store).
@@ -31,6 +32,8 @@ export type Context = {
 	stored: ((key: string, data: any, final: boolean) -> ())?,
 	--> Large profiles are stored compressed (see Codec).
 	compress: Codec.Options?,
+	--> Profiles over `above` bytes are split across shard keys (see Shards).
+	shard: Shards.Options?,
 	--> This server's MemoryStore beat is landing (see Lease); every write tells newcomers so.
 	beating: (() -> boolean)?,
 	--> A load's: the time (`clock.now()`) it must answer by, one deadline for all its steps (see Open).

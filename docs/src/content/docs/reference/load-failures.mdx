@@ -9,6 +9,8 @@ import { Aside } from '@astrojs/starlight/components';
 never hands out data and never leaves the key locked by this server: a key it had already claimed is
 given back before it returns, with the last heartbeat of a dead previous owner stored first. The same
 holds for a load that throws (a compressed profile on a server that cannot decompress, for one).
+Sharded profiles are read only when `shard` is enabled; otherwise they fail with `"sharded"` and are
+left untouched.
 
 ```lua
 const result = store:load(`u_{player.UserId}`, {
@@ -37,9 +39,12 @@ end
 | `"newerSchema"` | The stored data is at a schema version newer than this server's. Old code never rewrites data it does not understand. | Kick; this server runs old code. The player can join a server with the new version. |
 | `"migration"` | A migration threw on the stored data. `store.onError` reports which migration and the error. | Kick, and fix the migration. Test migrations with `KeepBlox.migrate`. |
 | `"schema"` | After the migrations and defaults, the data does not fit the schema. `store.onError` reports the path. | Kick, and fix the schema or add a migration. |
+| `"sharded"` | The stored profile is split across shard keys, and this store was opened without `shard` (or its service bundle has no codec). The key is given back and nothing is written. | Enable `shard` on every server, or kick until the server runs a build that has it. |
+| `"shard"` | A shard is missing, does not match the manifest, or cannot be decoded. The key is given back and nothing is written. | Kick, and investigate the `"__KeepBlox_shards"` scope; the stored profile is left as it was. |
 
-For `"newerSchema"`, `"migration"` and `"schema"` the key is given back and nothing is written: the
-stored data stays as it was. See [Schema and migrations](/KeepBlox/guides/schema-and-migrations/).
+For `"newerSchema"`, `"migration"`, `"schema"`, `"sharded"` and `"shard"` the key is given back and
+nothing is written: the stored data stays as it was. See
+[Schema and migrations](/KeepBlox/guides/schema-and-migrations/).
 
 <Aside>
 A player who leaves and rejoins the same server before the release finished does not get `"open"`: the
@@ -82,5 +87,5 @@ See [Trades](/KeepBlox/guides/trades/).
 | Call | Reasons |
 |---|---|
 | `store:message` | `"full"`: the key's queue holds its most messages (1000); nothing queued is dropped. `"foreign"`: the key holds a value that is not a profile. `"failed"`: the data store kept failing. |
-| `store:restore` | `"inUse"`: a server holds the key. `"notAProfile"`: the version or the current value is not a profile. `"noVersion"`: the key has no such version now (overwritten later in its UTC hour, or an id that is not one). `"failed"`: a call did not succeed. |
+| `store:restore` | `"inUse"`: a server holds the key. `"notAProfile"`: the version or the current value is not a profile. `"noVersion"`: the key has no such version now (overwritten later in its UTC hour, or an id that is not one). `"sharded"`: the version is sharded and this store has no `shard` option. `"failed"`: a call did not succeed. |
 | Shared `read`, `update` | `"error"`, `"refused"`, `"foreign"`, `"locked"` (the key is a profile), `"failed"`. See [Shared documents](/KeepBlox/guides/shared-documents/). |

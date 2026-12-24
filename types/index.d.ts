@@ -34,7 +34,9 @@ declare namespace KeepBlox {
 		| "open"
 		| "newerSchema"
 		| "migration"
-		| "schema";
+		| "schema"
+		| "sharded"
+		| "shard";
 
 	interface Connection {
 		readonly connected: boolean;
@@ -105,7 +107,7 @@ declare namespace KeepBlox {
 	/** `purchasesSince`: purchase ids granted after the version, which the restored data no longer holds. */
 	type Restored =
 		| { ok: true; purchasesSince: string[]; losses?: Losses }
-		| { ok: false; reason: "inUse" | "notAProfile" | "noVersion" | "failed" };
+		| { ok: false; reason: "inUse" | "notAProfile" | "noVersion" | "failed" | "sharded" };
 	type Sent = { ok: true } | { ok: false; reason: "full" | "foreign" | "failed" };
 	type EditResult<T> =
 		| { ok: true; data: T; applied?: boolean; losses?: Losses }
@@ -255,7 +257,8 @@ declare namespace KeepBlox {
 		leaderboards?: Record<string, ((data: T) => number | undefined) | PeriodLeaderboard<T>>;
 		leaderboardOptions?: { interval?: number; cache?: number };
 		compress?: { above: number };
-		quantities?: Record<string, QuantityDeclaration>;
+		shard?: { above: number };
+	quantities?: Record<string, QuantityDeclaration>;
 	}
 
 	interface SharedOptions<T extends object> {

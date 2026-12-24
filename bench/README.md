@@ -39,6 +39,8 @@ the work, not the engine's exact price. Measured on the same machine:
 The encode is the whole profile in one call, and it is the one part a compressed save pays twice: the
 check that measures the data makes a text for spotting changes, not JSON, so it cannot be compressed in
 its place. That is why compression is opt-in above a threshold, for the profiles that need the room.
+When Zstandard still cannot fit a profile in one key, opt-in sharding (`shard = { above = n }`) splits
+the JSON text into immutable slices in `"__KeepBlox_shards"` and commits a small manifest last.
 
 ## Retries while the data store fails
 

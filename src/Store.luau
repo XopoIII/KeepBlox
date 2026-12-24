@@ -26,6 +26,7 @@ const Schema = require("./Schema")
 const Send = require("./Send")
 const Services = require("./Services")
 const Session = require("./Session")
+const Shards = require("./Shards")
 const Signal = require("./Signal")
 const StoreTypes = require("./StoreTypes")
 const Studio = require("./Studio")
@@ -96,6 +97,11 @@ function Store.new(name: string, options: Options): Store
 			end
 		end,
 	}
+	if options.shard then
+		const shard = Shards.options(options.shard)
+		assert(services.codec, "KeepBlox: these services cannot shard")
+		base.shard = shard
+	end
 	if options.compress then
 		assert(services.codec, "KeepBlox: these services cannot compress")
 		assert(

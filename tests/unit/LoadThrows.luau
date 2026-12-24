@@ -165,12 +165,9 @@ const function thrownAfter(text: any, head: string, ending: string): boolean
 	if type(text) ~= "string" or string.sub(text, 1, #head) ~= head or string.sub(text, -#ending) ~= ending then
 		return false
 	end
-	-- Errors thrown from a file carry the path the engine knows it by: relative on CI, a Windows
-	-- absolute path when the suite runs from a drive on a developer's machine.
 	const place = string.gsub(string.sub(text, #head + 1, -#ending - 1), "\\", "/")
 	return string.match(place, "^[%w_/%.%-%s:]*src/%a+:%d+: $") ~= nil
 end
-
 -- Server B stores "u_1" compressed, with `size` bytes of text and 5 coins; with `crash`, it then plays
 -- a sixth coin, which only its beats hold, and dies. A's store there cannot decompress.
 const function compressed(seed: number, size: number, crash: boolean): Scene

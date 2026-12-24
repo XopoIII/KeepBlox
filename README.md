@@ -81,8 +81,8 @@ fail (`tests/Mutate.luau`), and the save check is fuzzed against the store's enc
   release before reads everything, renames included. Lapis and DocumentService's `backwardsCompatible`
   covers only changes old code can read as they are.
 - Purchases through `KeepBlox.processReceipt`, and version history with a safe restore that can name
-  the purchases and top-level fields it takes back (`reportLosses`). Optional compression for large
-  profiles, and Studio modes that never touch live data.
+  the purchases and top-level fields it takes back (`reportLosses`). Optional compression and opt-in
+  sharding for large profiles, and Studio modes that never touch live data.
 - Types for Luau (`--!strict` throughout) and roblox-ts (`types/index.d.ts`).
 
 ## Performance
@@ -106,7 +106,8 @@ MessagingService and the engine, the same players, faults and seeds (worst case 
 Requests are data store reads + writes. KeepBlox also spends 45.2 MemoryStore units per player-hour on
 its server heartbeat, which is how a dead server is known within seconds and how a crash loses only
 one beat of play. Scribe and Strata run on ProfileStore's records, so their storage numbers track
-ProfileStore's; Lyra keeps its lock in MemoryStore (123.4 units) and shards profiles over 4 MiB. The
+ProfileStore's; Lyra keeps its lock in MemoryStore (123.4 units) and shards profiles over 4 MiB,
+which KeepBlox now offers opt-in through `shard = { above = n }` (see `bench/Large.md`). The
 full tables, every scenario, large profiles and the methodology are in
 [bench/Benchmarks.md](bench/Benchmarks.md); `luneblox run bench/Report 20` makes them.
 

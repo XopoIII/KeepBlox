@@ -15,6 +15,7 @@ const Report = require("./Report")
 const Schema = require("./Schema")
 const Send = require("./Send")
 const Services = require("./Services")
+const Shards = require("./Shards")
 const Signal = require("./Signal")
 const Trade = require("./Trade")
 const Versions = require("./Versions")
@@ -64,6 +65,9 @@ export type Options = {
 	--> Store profiles over `above` bytes compressed (see Codec). Off by default: ProfileStore cannot
 	--> read a compressed profile.
 	compress: Codec.Options?,
+	--> Split profiles over `above` bytes across shard keys (see Shards). Off by default: only
+	--> servers with the same option can read them.
+	shard: Shards.Options?,
 	--> Limited stocks sold from every server without overselling (see Quantity).
 	quantities: { [string]: Quantity.Declaration }?,
 }
