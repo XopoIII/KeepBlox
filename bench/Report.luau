@@ -14,6 +14,9 @@ const Scenarios = require("@sim/Scenarios")
 const fs = require("@lune/fs")
 const process = require("@lune/process")
 
+--> Generates bench/Large.md first; its table is included below.
+require("./Large")
+
 const ORDER = {
 	"rejoin",
 	"handoff",
@@ -34,6 +37,8 @@ type Entry = { adapter: any, version: string, field: boolean? }
 const LIBRARIES: { Entry } = {
 	{ adapter = KeepBloxAdapter.default, version = "this branch" },
 	{ adapter = require("@sim/ProfileStoreAdapter"), version = "1.0.3 (vendored, tests/reference)" },
+	{ adapter = require("./adapters/ScribeAdapter"), version = Rival.version("Scribe") },
+	{ adapter = require("./adapters/LyraAdapter"), version = Rival.version("Lyra") },
 	{ adapter = require("./adapters/ProfileServiceAdapter"), version = Rival.version("ProfileService") },
 	{ adapter = require("./adapters/DocumentServiceAdapter"), version = Rival.version("DocumentService") },
 	{ adapter = require("./adapters/LapisAdapter"), version = Rival.version("Lapis") },
@@ -44,6 +49,7 @@ const LIBRARIES: { Entry } = {
 	},
 	{ adapter = require("./adapters/BareAdapter"), version = "GetAsync / SetAsync, as the Roblox guides teach" },
 	{ adapter = require("./adapters/CarryAdapter"), version = Rival.version("Carry"), field = false },
+	{ adapter = require("./adapters/StrataAdapter"), version = Rival.version("Strata"), field = false },
 }
 
 const seeds = tonumber(process.args[1]) or 20
@@ -191,9 +197,10 @@ if #apart > 0 then
 	line()
 	line("## Measured separately")
 	line()
-	line("Not part of the field above: one ModuleScript, pinned to a commit, with no release, no package")
-	line("manager and no tests. It is measured the same way, with the same scenarios and seeds, to see what")
-	line("a system built around the data store alone costs and loses against one with a server beat.")
+	line("Not part of the field above: projects that are not packages games can install and adopt today.")
+	line("They are measured the same way, with the same scenarios and seeds. Carry is one ModuleScript with")
+	line("no release or package; Strata ships a released `.rbxm` and is a typed replication layer over")
+	line("ProfileStore, so its storage figures are ProfileStore's.")
 	line()
 	line("### Data safety")
 	line()
@@ -205,6 +212,15 @@ if #apart > 0 then
 	line()
 	line("### Every scenario")
 	scenarioTables(apart)
+end
+
+if fs.isFile("bench/Large.md") then
+	line()
+	const largeText = fs.readFile("bench/Large.md")
+	const body = string.gsub(largeText, "^# Large profiles[^\n]*\n+", "", 1)
+	line("## Large profiles")
+	line()
+	line(body)
 end
 
 line()

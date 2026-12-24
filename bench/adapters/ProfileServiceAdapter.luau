@@ -40,7 +40,7 @@ const ProfileServiceAdapter: Adapter.Adapter = {
 					landed = true
 				end)
 				return {
-					data = profile.Data,
+					data = profile.Data :: Adapter.Data,
 					isActive = function(): boolean
 						return profile:IsActive()
 					end,

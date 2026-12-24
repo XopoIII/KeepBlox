@@ -12,6 +12,16 @@
 const fs = require("@lune/fs")
 const net = require("@lune/net")
 const process = require("@lune/process")
+const roblox = require("@lune/roblox")
+
+type Release = {
+	--> "owner/repo" on GitHub.
+	repo: string,
+	--> The release tag.
+	tag: string,
+	--> The `.rbxm` asset to unpack into `bench/rivals/<name>/init.luau`.
+	asset: string,
+}
 
 type Rival = {
 	--> "owner/repo" on GitHub.
@@ -22,6 +32,8 @@ type Rival = {
 	version: string,
 	--> The folders to keep from the archive, each as a module named by the key.
 	modules: { [string]: string },
+	--> A released model instead of a source archive: only the root ModuleScript's name matters.
+	release: Release?,
 	patch: ((directory: string) -> ())?,
 }
 
@@ -79,6 +91,38 @@ const RIVALS: { [string]: Rival } = {
 		version = "main 1501a29 (2026-11-30)",
 		modules = { Carry = "Carry.luau" },
 	},
+	--> Last stable release (2025-07-08) and the latest version Wally serves. Its `main` says 0.6.1
+	--> but never published a tag or package, so the released tree is what games actually get.
+	Lyra = {
+		repo = "paradoxum-games/lyra",
+		ref = "v0.6.0",
+		version = "0.6.0",
+		modules = { Lyra = "src" },
+	},
+	--> Wally serves osyrisrblx/t 3.1.1 from the head of master; its wally.toml says 3.1.1.
+	--> Together with the existing Promise pin above, these are the siblings Lyra's requires expect.
+	t = {
+		repo = "osyrisrblx/t",
+		ref = "1dbfccc182d5870cca5266dd6f3d81618f69fc29",
+		version = "3.1.1",
+		modules = { t = "lib" },
+	},
+	--> Latest stable release (2026-12-03) and latest on Wally. Its ProfileStore fork is in src/.
+	Scribe = {
+		repo = "ericplane/Scribe",
+		ref = "v2.9.0",
+		version = "2.9.0",
+		modules = { Scribe = "src" },
+	},
+	--> Latest release (2026-12-02) ships only a `.rbxm`; the repository's source tree omits the
+	--> bundled ProfileStore, Signal and Remote libraries. Unpack the model that games actually install.
+	Strata = {
+		repo = "soggybird0/Strata",
+		ref = "Release-v2",
+		version = "2.0.0 (Release-v2)",
+		modules = {},
+		release = { repo = "soggybird0/Strata", tag = "Release-v2", asset = "Strata.2.0.0.rbxm" },
+	},
 }
 
 -- Copies a file or a folder, recursively.
@@ -93,7 +137,63 @@ const function copy(from: string, to: string)
 	end
 end
 
+const function remove(target: string)
+	if fs.isDir(target) then
+		fs.removeDir(target)
+	elseif fs.isFile(target) then
+		fs.removeFile(target)
+	end
+end
+
+--> Writes the children of a Folder or ModuleScript as the tree RobloxEnv.tree reads: ModuleScripts
+--> with children become directories with their own init, leaves become `<Name>.luau`.
+const function writeTree(parent: any, directory: string)
+	for _, child in parent:GetChildren() do
+		if child.ClassName == "Folder" then
+			fs.writeDir(`{directory}/{child.Name}`)
+			writeTree(child, `{directory}/{child.Name}`)
+		elseif child.ClassName == "ModuleScript" then
+			if #child:GetChildren() > 0 then
+				fs.writeDir(`{directory}/{child.Name}`)
+				fs.writeFile(`{directory}/{child.Name}/init.luau`, child.Source)
+				writeTree(child, `{directory}/{child.Name}`)
+			else
+				fs.writeFile(`{directory}/{child.Name}.luau`, child.Source)
+			end
+		end
+	end
+end
+
+const function downloadRelease(name: string, release: Release, target: string)
+	const url = `https://github.com/{release.repo}/releases/download/{release.tag}/{release.asset}`
+	const response = net.request({ url = url })
+	assert(response.ok, `{name}: HTTP {response.statusCode}`)
+	const model = roblox.deserializeModel(response.body)
+	local root: any = nil
+	const function find(instance: any)
+		if instance.ClassName == "ModuleScript" and instance.Name == name then
+			root = instance
+		end
+		for _, child in instance:GetChildren() do
+			find(child)
+		end
+	end
+	for _, instance in model do
+		find(instance)
+	end
+	assert(root ~= nil, `{name}: the release asset has no ModuleScript named {name}`)
+	remove(target)
+	fs.writeDir(target)
+	fs.writeFile(`{target}/init.luau`, root.Source)
+	writeTree(root, target)
+end
+
 const function download(name: string, rival: Rival)
+	if rival.release then
+		downloadRelease(name, rival.release :: Release, `{ROOT}/{name}`)
+		print(`{name} {rival.version}`)
+		return
+	end
 	const archive = `{ROOT}/{name}.tar.gz`
 	const response = net.request({ url = `https://codeload.github.com/{rival.repo}/tar.gz/{rival.ref}` })
 	assert(response.ok, `{name}: HTTP {response.statusCode}`)
@@ -107,11 +207,7 @@ const function download(name: string, rival: Rival)
 	assert(result.ok, `{name}: tar failed: {result.stderr}`)
 	for module, source in rival.modules do
 		const target = `{ROOT}/{module}`
-		if fs.isDir(target) then
-			fs.removeDir(target)
-		elseif fs.isFile(target) then
-			fs.removeFile(target)
-		end
+		remove(target)
 		const from = `{unpacked}/{source}`
 		if fs.isFile(from) then
 			-- A single-file module becomes a folder with its init, so every rival mounts the same way.

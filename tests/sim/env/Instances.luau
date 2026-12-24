@@ -1,11 +1,17 @@
 --!strict
 --- Just enough of the Instance tree for data libraries: folders and ModuleScripts that `require` loads
---- (so `require(script.Parent.Promise)` works), `BindableEvent`, and players.
+--- (so `require(script.Parent.Promise)` works), `BindableEvent`, `RemoteEvent`/`RemoteFunction` for a
+--- library that creates its replication remotes at startup, and players.
 ---
 --- Children are reached as fields (`script.Signal`) and through `FindFirstChild` / `WaitForChild`,
 --- as in the engine. A ModuleScript runs once per server, with its own `script`, and `require` returns
 --- the cached result after that (https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#require).
 --- Signals fire deferred, the engine's default `SignalBehavior`: a handler runs later, in its own thread.
+--- Remotes expose the documented members: `RemoteEvent` has `OnServerEvent`, `OnClientEvent` and the
+--- fire methods; `RemoteFunction` has `OnServerInvoke` and the invoke methods
+--- (https://create.roblox.com/docs/reference/engine/classes/RemoteEvent,
+--- https://create.roblox.com/docs/reference/engine/classes/RemoteFunction). With no clients in the
+--- simulator, firing to them is a no-op and server listeners can be connected.
 const Engine = require("./Engine")
 
 --> A directory read from disk: files become ModuleScripts, a directory with `init.luau` (or `.lua`)
@@ -168,6 +174,21 @@ function Instances.new(
 			}
 		elseif className == "Folder" then
 			return instance(className, className)
+		elseif className == "RemoteEvent" then
+			const remote = instance(className, className)
+			const serverEvent, clientEvent = signal(), signal()
+			rawset(remote, "OnServerEvent", serverEvent)
+			rawset(remote, "OnClientEvent", clientEvent)
+			rawset(remote, "FireClient", function() end)
+			rawset(remote, "FireAllClients", function() end)
+			rawset(remote, "FireServer", function() end)
+			return remote
+		elseif className == "RemoteFunction" then
+			const remote = instance(className, className)
+			rawset(remote, "OnServerInvoke", nil)
+			rawset(remote, "InvokeServer", function() end)
+			rawset(remote, "InvokeClient", function() end)
+			return remote
 		end
 		error(`RobloxEnv: Instance.new("{className}") is not faked`, 2)
 	end

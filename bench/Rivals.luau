@@ -54,6 +54,15 @@ const LIBRARIES: { [string]: () -> any } = {
 	Carry = function(): any
 		return require("./adapters/CarryAdapter")
 	end,
+	Lyra = function(): any
+		return require("./adapters/LyraAdapter")
+	end,
+	Scribe = function(): any
+		return require("./adapters/ScribeAdapter")
+	end,
+	Strata = function(): any
+		return require("./adapters/StrataAdapter")
+	end,
 }
 
 const seeds = tonumber(process.args[1]) or 20

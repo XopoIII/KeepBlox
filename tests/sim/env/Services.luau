@@ -1,6 +1,7 @@
 --!strict
 --- The engine services one virtual server offers Roblox code, over the fakes: DataStoreService,
---- MessagingService, HttpService, Players, ServerStorage, and RunService (from Engine).
+--- MessagingService, HttpService, Players, ServerStorage, ReplicatedStorage, MarketplaceService,
+--- AnalyticsService, LogService, and RunService (from Engine).
 ---
 --- Engine behaviour kept here:
 --- - A number passed where the engine takes a string (a key) is converted, as the engine converts it.
@@ -8,10 +9,24 @@
 ---   SetIncrementAsync a write, UpdateAsync both (it "consumes from both the read and write request
 ---   budgets", error-codes-and-limits), so its budget is the smaller one.
 --- - `SetAsync` takes a `DataStoreSetOptions` as its fourth argument; its metadata is stored.
+--- - `Players:GetPlayerByUserId` returns the joined Player with that id
+---   (https://create.roblox.com/docs/reference/engine/classes/Players#GetPlayerByUserId), and
+---   `Players.PlayerMembershipChanged` fires when a subscription changes
+---   (https://create.roblox.com/docs/reference/engine/classes/Players#PlayerMembershipChanged).
+--- - `HttpService:JSONEncode` and `JSONDecode` encode and decode JSON, buffers in Roblox's JSON buffer
+---   wrapper (https://create.roblox.com/docs/reference/engine/classes/HttpService#JSONEncode).
+---   They do not yield.
+--- - `ReplicatedStorage`, `MarketplaceService`, `AnalyticsService` and `LogService` carry the empty
+---   surface a data library touches at startup: no products are sold and no analytics call has an
+---   effect in the benchmark (https://create.roblox.com/docs/reference/engine/classes/MarketplaceService,
+---   https://create.roblox.com/docs/reference/engine/classes/ReplicatedStorage).
+--- - `MarketplaceService.ProcessReceipt` is writable, as the engine lets one callback own it; its
+---   prompt events are signals and ownership queries answer false.
 const Engine = require("./Engine")
 const Instances = require("./Instances")
 const Services = require("@keepblox/Services")
 const World = require("@fakes/World")
+const serde = require("@lune/serde")
 
 const Env = {}
 
@@ -145,6 +160,14 @@ const function httpService(world: World.World): any
 			const guid = `{hex(8)}-{hex(4)}-{hex(4)}-{hex(4)}-{hex(12)}`
 			return if braces == false then guid else `\{{guid}\}`
 		end,
+		-- JSON as the engine's HttpService encodes it, buffers as Roblox's `{t = "buffer"}` wrapper
+		-- (https://create.roblox.com/docs/reference/engine/classes/HttpService#JSONEncode).
+		JSONEncode = function(_: any, value: any): string
+			return serde.encode("json", value)
+		end,
+		JSONDecode = function(_: any, text: string): any
+			return serde.decode("json", text)
+		end,
 	}
 end
 
@@ -159,11 +182,21 @@ export type Players = {
 const function players(instances: Instances.Instances): Players
 	const root = instances.mount({ name = "Players", children = {} })
 	const added, removing = instances.signal(), instances.signal()
+	const membership = instances.signal()
 	const service = root
 	rawset(service, "PlayerAdded", added)
 	rawset(service, "PlayerRemoving", removing)
+	rawset(service, "PlayerMembershipChanged", membership)
 	rawset(service, "GetPlayers", function(_: any): { any }
 		return root:GetChildren()
+	end)
+	rawset(service, "GetPlayerByUserId", function(_: any, userId: number): any
+		for _, player in root:GetChildren() do
+			if player.UserId == userId then
+				return player
+			end
+		end
+		return nil
 	end)
 	return {
 		service = service,
@@ -199,6 +232,16 @@ function Env.build(
 ): ({ [string]: any }, Players)
 	const services = server.services
 	const playerList = players(instances)
+	const marketplace = {
+		ProcessReceipt = nil,
+		PromptProductPurchaseFinished = instances.signal(),
+		PromptGamePassPurchaseFinished = instances.signal(),
+		PromptProductPurchase = function() end,
+		PromptGamePassPurchase = function() end,
+		UserOwnsGamePassAsync = function(): boolean
+			return false
+		end,
+	}
 	return {
 		DataStoreService = dataStoreService(server, engine, observers),
 		MessagingService = {
@@ -214,6 +257,12 @@ function Env.build(
 		Players = playerList.service,
 		MemoryStoreService = server.memoryStores,
 		ServerStorage = instances.mount({ name = "ServerStorage", children = {} }),
+		ReplicatedStorage = instances.mount({ name = "ReplicatedStorage", children = {} }),
+		MarketplaceService = marketplace,
+		AnalyticsService = {
+			LogEconomyEvent = function() end,
+		},
+		LogService = {},
 	},
 		playerList
 end

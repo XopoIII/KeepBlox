@@ -84,6 +84,9 @@ function RobloxEnv.new(world: World.World, server: World.Server, options: Option
 		JobId = services.jobId,
 		Workspace = workspace,
 		GetService = function(_: any, name: string): any
+			if name == "Workspace" then
+				return workspace
+			end
 			return byName[name] or error(`RobloxEnv: no fake for service {name}`, 2)
 		end,
 		BindToClose = function(_: any, callback: () -> ())

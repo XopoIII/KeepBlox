@@ -19,11 +19,11 @@ KeepBlox keeps session-locked player profiles on DataStore. It reads and writes 
 ProfileStore and speaks its lock protocol, so a game can switch by changing one `require`, run old and
 new servers side by side during the rollout, and switch back.
 
-> **Status: 0.12.4.** Everything below is proven in the simulator, against ProfileStore, five other
-> libraries and a game with no library. It is also checked on Roblox's real DataStore, MessagingService
-> and MemoryStore in a private test experience (`tests/live`), overload included. It runs in one live
-> public game (Grabby Pit) since early October 2026. That is one game and a short time: try it in a test
-> place first.
+> **Status: 0.12.4.** Everything below is proven in the simulator, against ProfileStore, Scribe, Lyra,
+> ProfileService, DocumentService, Lapis, DataStore2, Suphi's DataStore Module and a game with no
+> library. It is also checked on Roblox's real DataStore, MessagingService and MemoryStore in a private
+> test experience (`tests/live`), overload included. It runs in one live public game (Grabby Pit) since
+> early October 2026. That is one game and a short time: try it in a test place first.
 
 ## Why KeepBlox
 
@@ -92,18 +92,22 @@ MessagingService and the engine, the same players, faults and seeds (worst case 
 
 | Library | Violations | A crash loses (steps of play) | Slowest open (s) | Failed opens | Requests per player-hour |
 |---|---|---|---|---|---|
-| **KeepBlox** | **0** | **4** | 9.4 | **0** | 13.1 + 13.1 |
+| **KeepBlox** | **0** | **4** | 9.3 | **0** | 13.1 + 13.1 |
 | ProfileStore | 0 | 287 | 46.6 | 20 | 13.6 + 13.6 |
+| Scribe | 0 | 287 | 46.5 | 20 | 14.0 + 14.0 |
+| Lyra | 0 | 287 (player locked out: 8 of 40 rejoins) | 62.6 | 75 | 1.0 + 12.9 |
 | ProfileService | 0 | 29 | 65.8 | 27 | 122 + 122 |
 | DocumentService | 0 | 0 (player locked out: 20 of 40 rejoins) | 15.9 | 389 | 25.9 + 25.9 |
-| Lapis | 0 | 0 (player locked out: 20 of 40 rejoins) | 11.9 | 374 | 14 + 14 |
+| Lapis | 0 | 0 (player locked out: 20 of 40 rejoins) | 11.9 | 394 | 14 + 14 |
 | DataStore2 | 61 | 287 | 8.8 | 0 | 0 + 1 |
 | Suphi's DataStore Module | 1 | 0 (player locked out: 20 of 40 rejoins) | 0.5 | 355 | 1 + 120 |
 | No library (GetAsync / SetAsync, as the Roblox guides teach) | 63 | 51 | 0.2 | 0 | 1 + 60.7 |
 
-Requests are data store reads + writes. KeepBlox also spends 45 MemoryStore units per player-hour on its
-server heartbeat, which is how a dead server is known within seconds and how a crash loses only one
-beat of play. The full tables, every scenario and the methodology are in
+Requests are data store reads + writes. KeepBlox also spends 45.2 MemoryStore units per player-hour on
+its server heartbeat, which is how a dead server is known within seconds and how a crash loses only
+one beat of play. Scribe and Strata run on ProfileStore's records, so their storage numbers track
+ProfileStore's; Lyra keeps its lock in MemoryStore (123.4 units) and shards profiles over 4 MiB. The
+full tables, every scenario, large profiles and the methodology are in
 [bench/Benchmarks.md](bench/Benchmarks.md); `luneblox run bench/Report 20` makes them.
 
 ## Where it comes from

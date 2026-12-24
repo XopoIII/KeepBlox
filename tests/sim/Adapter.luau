@@ -16,11 +16,17 @@ export type Hooks = {
 	cancelled: () -> boolean,
 }
 
+--> Applies a change through a library's own write API (Lyra's update callback, Scribe and Strata's
+--> accessors). May yield.
+export type Write = (change: (value: any) -> ()) -> ()
+
 export type Session = {
 	data: Data,
 	isActive: () -> boolean,
 	--> Ends the session: a final save and the lock released. May yield.
 	release: () -> (),
+	--> When absent, the simulator changes `data` in place, as ProfileStore and KeepBlox allow.
+	write: Write?,
 }
 
 export type Library = {

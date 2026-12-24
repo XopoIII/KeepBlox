@@ -2,6 +2,11 @@
 --- The engine's scheduling and small globals for one virtual server: `task`, `coroutine`, `RunService`,
 --- `Enum`, `DateTime`, `typeof`, `os`.
 ---
+--- `RunService` answers `IsServer() == true`, `IsClient() == false`, `IsRunning() == true` and
+--- `IsStudio()` from the harness option (https://create.roblox.com/docs/reference/engine/classes/RunService).
+--- `Enum` carries the request, sort, analytics, purchase and datatype enums the data libraries name at
+--- startup; each item has `Name`, `Value` and `EnumType` as an engine EnumItem does.
+---
 --- The engine's rules are kept (https://create.roblox.com/docs/reference/engine/libraries/task):
 --- - `task.spawn` runs a function or thread at once, up to its first yield;
 --- - `task.defer` runs it later, and returns the thread;
@@ -152,6 +157,12 @@ function Engine.new(world: World.World, server: World.Server, frame: number, isS
 		IsServer = function(_: any): boolean
 			return true
 		end,
+		IsClient = function(_: any): boolean
+			return false
+		end,
+		IsRunning = function(_: any): boolean
+			return true
+		end,
 		Heartbeat = heartbeat,
 		PostSimulation = heartbeat,
 		Stepped = heartbeat,
@@ -166,6 +177,52 @@ function Engine.new(world: World.World, server: World.Server, frame: number, isS
 
 	const Enum = {
 		SortDirection = Engine.enum("SortDirection", { "Ascending", "Descending" }),
+		AnalyticsCustomFieldKeys = Engine.enum("AnalyticsCustomFieldKeys", {
+			"CustomField01",
+			"CustomField02",
+			"CustomField03",
+		}),
+		AnalyticsEconomyFlowType = Engine.enum("AnalyticsEconomyFlowType", { "Source", "Sink" }),
+		AnalyticsEconomyTransactionType = Engine.enum("AnalyticsEconomyTransactionType", {
+			"Gameplay",
+			"IAP",
+			"ContextualPurchase",
+			"Engagement",
+			"RobloxSubscription",
+		}),
+		ProductPurchaseDecision = Engine.enum("ProductPurchaseDecision", { "NotProcessedYet", "PurchaseGranted" }),
+		ProductPurchaseChannel = Engine.enum("ProductPurchaseChannel", { "InExperience", "OffPlatform" }),
+		InfoType = Engine.enum("InfoType", { "Asset", "Product", "GamePass", "Subscription", "Bundle" }),
+		NormalId = Engine.enum("NormalId", { "Right", "Top", "Back", "Left", "Bottom", "Front" }),
+		Axis = Engine.enum("Axis", { "X", "Y", "Z" }),
+		EasingStyle = Engine.enum("EasingStyle", {
+			"Linear",
+			"Sine",
+			"Back",
+			"Quad",
+			"Quart",
+			"Quint",
+			"Bounce",
+			"Elastic",
+			"Exponential",
+			"Circular",
+			"Cubic",
+		}),
+		EasingDirection = Engine.enum("EasingDirection", { "In", "Out", "InOut" }),
+		KeyInterpolationMode = Engine.enum("KeyInterpolationMode", { "Constant", "Linear", "Cubic" }),
+		FontWeight = Engine.enum("FontWeight", {
+			"Thin",
+			"ExtraLight",
+			"Light",
+			"Regular",
+			"Medium",
+			"SemiBold",
+			"Bold",
+			"ExtraBold",
+			"Heavy",
+		}),
+		FontStyle = Engine.enum("FontStyle", { "Normal", "Italic" }),
+		PathWaypointAction = Engine.enum("PathWaypointAction", { "Walk", "Jump", "Custom" }),
 		DataStoreRequestType = Engine.enum("DataStoreRequestType", {
 			"GetAsync",
 			"SetIncrementAsync",

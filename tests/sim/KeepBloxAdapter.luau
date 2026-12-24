@@ -9,17 +9,24 @@ const RobloxEnv = require("./RobloxEnv")
 
 const STORE = "Profiles"
 
---> An adapter with `config` overrides, for exploring the protocol's numbers.
-const function with(config: KeepBlox.ConfigOverrides?): Adapter.Adapter
+--> An adapter with `config` overrides and any extra store options (such as `compress`), for
+--> exploring the protocol's numbers and features.
+const function with(config: KeepBlox.ConfigOverrides?, extra: { [string]: any }?): Adapter.Adapter
 	return {
 		name = "KeepBlox",
 		store = `{STORE}/global`,
 		boot = function(env: RobloxEnv.Env): Adapter.Library
-			const store = KeepBlox.store(STORE, {
+			const options: any = {
 				template = { p = {} },
 				services = env.server.services,
 				config = config,
-			})
+			}
+			if extra then
+				for key, value in extra do
+					options[key] = value
+				end
+			end
+			const store = KeepBlox.store(STORE, options)
 			return {
 				open = function(key: string, hooks: Adapter.Hooks): Adapter.Session?
 					const result = store:load(key, { cancel = hooks.cancelled })

@@ -25,7 +25,7 @@ const ProfileStoreAdapter: Adapter.Adapter = {
 				end)
 				profile.OnSessionEnd:Connect(hooks.ended)
 				return {
-					data = profile.Data,
+					data = profile.Data :: Adapter.Data,
 					isActive = function(): boolean
 						return profile:IsActive()
 					end,

@@ -133,12 +133,19 @@ function Simulation.new(seed: number, adapter: Adapter.Adapter): Simulation
 				sessions[key] = session
 				opens += 1
 				const tag = `{name}#{opens}`
+				const function step(data: any)
+					const progress = data.p
+					progress[tag] = (progress[tag] or 0) + 1
+					ledger:mutated(key, tag, progress[tag])
+				end
 				while present[key] and session.isActive() do
 					server.services.clock.wait(STEP_SECONDS)
 					if present[key] and session.isActive() then
-						const progress = session.data.p
-						progress[tag] = (progress[tag] or 0) + 1
-						ledger:mutated(key, tag, progress[tag])
+						if session.write then
+							session.write(step)
+						else
+							step(session.data)
+						end
 					end
 				end
 				if session.isActive() then
@@ -161,7 +168,15 @@ function Simulation.new(seed: number, adapter: Adapter.Adapter): Simulation
 				edit = function(_: ServerHandle, key: string, change: (data: any) -> ())
 					const session = sessions[key]
 					assert(session, `no session for {key} on {name}`)
-					change(session.data)
+					if session.write then
+						scheduler:spawn(function()
+							-- A library with a typed write API may refuse the scenario's bad write (Scribe and
+							-- Strata reject invalid UTF-8 at the call site): that is a refusal, not a crash.
+							pcall(session.write, change)
+						end, name)
+					else
+						change(session.data)
+					end
 				end,
 				crash = function(_: ServerHandle)
 					alive = false
