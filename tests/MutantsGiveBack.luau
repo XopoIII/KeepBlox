@@ -100,8 +100,8 @@ return {
 	},
 	{
 		file = "src/Recover.luau",
-		from = "\tconst data = if snapshot.p == nil\n\t\tthen snapshot.d\n\t\telse Snapshots.data(snapshot, Codec.unpack(context.services.codec, record.Data))\n",
-		to = "\tconst data = Snapshots.data(snapshot, Codec.unpack(context.services.codec, record.Data))\n",
+		from = "\tif snapshot.p == nil then\n\t\tdata = snapshot.d\n\telse\n",
+		to = "\tif false then\n\t\tdata = snapshot.d\n\telse\n",
 		breaks = "a whole last beat is stored though this server cannot unpack the record it replaces",
 	},
 }

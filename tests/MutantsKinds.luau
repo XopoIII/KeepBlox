@@ -42,7 +42,7 @@ return {
 		"a release that throws with its caller cancelled is a release's"
 	),
 	swap("src/Enter.luau", "state.onError:fire(key, message, ", "message", "save", "a message handler that throws"),
-	swap("src/Open.luau", "entered.message, ", "migration", "load", "data a load cannot use is a migration's"),
+	swap("src/Open.luau", "\t\t\t\telse ", "migration", "load", "data a load cannot use is a migration's"),
 	swap(
 		"src/Open.luau",
 		"tried again: {problem}`,\n\t\t\t\t",

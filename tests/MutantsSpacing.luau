@@ -18,8 +18,8 @@ return {
 	},
 	{
 		file = "src/Write.luau",
-		from = "\tsession.lastWrite = clock.now()\n",
-		to = "",
+		from = "\t-- A call that failed may still have landed, and Roblox counts it against the key either way.\n\tsession.lastWrite = clock.now()\n",
+		to = "\t-- A call that failed may still have landed, and Roblox counts it against the key either way.\n",
 		breaks = "a session's own write starts the spacing",
 	},
 	{
