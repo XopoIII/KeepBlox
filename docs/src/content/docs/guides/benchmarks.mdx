@@ -20,6 +20,10 @@ These are simulator figures. The KeepBlox rows did not change when the benchmark
 hand-overs (4.2-4.6 s against 3.2 s) and crash takeovers (11.6-12.9 s against 9.1 s) are slower. The
 *No library* row is a game's own `GetAsync` / `SetAsync` code, as the Roblox guides teach.
 
+`bench/Trades.md` holds the applied transaction-cost table (`store:trade`, `store:tx` and sequential
+saves), `bench/Large.md` the large-profile table including KeepBlox's sharded partial-write,
+failed-commit, crash and shrink checks, and `bench/Datatypes.md` the packed datatype sizes.
+
 import Benchmarks from '../../../../../bench/Benchmarks.md';
 
 <div class="kb-imported">

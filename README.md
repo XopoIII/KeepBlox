@@ -56,7 +56,7 @@ virtual servers and random fault schedules:
   at most about 4.2 ms in any one frame.
 - A release can be rolled back without locking out a player who played on it (`writeVersion`).
 
-The checker is checked too: 31 small slips in the code that keeps these promises each make the suite
+The checker is checked too: 252 small slips in the code that keeps these promises each make the suite
 fail (`tests/Mutate.luau`), and the save check is fuzzed against the store's encoding.
 
 ### What it gives you
@@ -73,9 +73,9 @@ fail (`tests/Mutate.luau`), and the save check is fuzzed against the store's enc
 - Limited stocks sold from every server without overselling (`quantities`), with holds and an
   idempotent take.
 - A schema with numbered, testable migrations; deep defaults for template stores. Schema builders for
-  flags, sets, big numbers, timed and derived fields, map key limits, and packed Roblox datatypes; a
-  typed accessor (`profile:accessor()`) whose path writes clamp or reject per field and refuse invalid
-  UTF-8 at once.
+  flags, sets, big numbers, timed, derived/computed and transient session fields, private (porting aid)
+  fields, map key limits, and packed Roblox datatypes; a typed accessor (`profile:accessor()`) whose
+  path writes clamp or reject per field and refuse invalid UTF-8 at once.
 - Save outcomes: `onSaveAnswered` says whether every save landed, and why not, with the release's final
   save marked. `store:metrics()` adds counters, bounded duration percentiles, profile sizes, service
   health and DataStore/MemoryStore budget snapshots for dashboards and alerts.
@@ -86,6 +86,10 @@ fail (`tests/Mutate.luau`), and the save check is fuzzed against the store's enc
   covers only changes old code can read as they are.
 - Profile-less offline access for Open Cloud tasks: `store:loadOffline`, `export`, `updateOffline` and
   `erase` use the same lock/CAS rules as live servers, while `versions` and `restore` work as before.
+- Importer for Lyra's `lyra/records`, shards and transaction markers, honouring its MemoryStore lock;
+  Scribe records load natively, with a
+  [migration guide](https://xopoiii.github.io/KeepBlox/guides/migrating-from-scribe/) for its `_Scribe`
+  ledger and packed buffers.
 - Purchases through `KeepBlox.processReceipt`, and version history with a safe restore that can name
   the purchases and top-level fields it takes back (`reportLosses`). Optional compression and opt-in
   sharding for large profiles, and Studio modes that never touch live data.
@@ -130,8 +134,8 @@ local ProfileStore = require(path.to.KeepBlox.Compat.ProfileStore)
 The shim is typed: the store, the profile and its signals complete in Studio, and the template given
 to `New` types `profile.Data`.
 
-From DocumentService, Lapis, DataKeep, DataStore2 or Suphi's DataStore Module, point a store at the old
-data: each key moves on its first load, and the old data is only read.
+From DocumentService, Lapis, DataKeep, DataStore2, Suphi's DataStore Module or Lyra, point a store at
+the old data: each key moves on its first load, and the old data is only read.
 
 ```lua
 local store = KeepBlox.store("Profiles", {
@@ -139,6 +143,11 @@ local store = KeepBlox.store("Profiles", {
 	import = KeepBlox.importers.DocumentService({ store = "PlayerData" }),
 })
 ```
+
+Scribe's profiles are ProfileStore records too and load as they are; the
+[migration guide](https://xopoiii.github.io/KeepBlox/guides/migrating-from-scribe/) covers its `_Scribe`
+ledger, packed datatypes and version numbers. `bench/ImportCheck` proves each importer against the
+real library.
 
 ## Install
 

@@ -152,12 +152,13 @@ outside the storage path:
   default or rejected with `BoundsPolicy = "Reject"`, byte-based `MaxLength` truncation, capped
   containers, invalid UTF-8 refused at the write call), packed Roblox datatypes, client replication
   with visibility rules, commands, monetization, gifts, Open Cloud tasks, diagnostics and roblox-ts
-  packages. KeepBlox already has a schema with bounds, lengths, enums and array/map limits, a wipe
-  guard, migrations, versions, receipts and idempotent edits; the Scribe features worth studying are
-  its typed accessor API, runtime clamping/refusal, derived and timed fields, packed datatypes,
-  diagnostics and its client-layer design. Scribe records load as they are in KeepBlox; see
+  packages. KeepBlox now covers the storage-side ideas: a schema with bounds, lengths, enums and
+  array/map limits, a typed accessor with clamping/refusal, derived and timed fields, packed
+  datatypes, metrics and offline task methods, plus a wipe guard, migrations, versions, receipts and
+  idempotent edits. Scribe records load as they are in KeepBlox; see
   [Migrating from Scribe](/KeepBlox/guides/migrating-from-scribe/) for the `_Scribe` ledger and
   packed buffers, and why `Compat.ProfileStore` is not expanded into Scribe's ProfileStore fork.
+  Client replication, commands and its monetization layer remain Scribe-only.
 - **Lyra** keeps its own lock in MemoryStore, so the ledger checks acknowledged progress only. A crash
   loses 287 steps and locks the player out in 8 of 40 rejoins; a partitioned owner locks out 20 of 40;
   three servers asking for one key fail 40 of 60; poison loses 258 steps. It spends 1.0 reads and 12.9
@@ -174,8 +175,11 @@ outside the storage path:
   private fields, write-time validation (it refuses invalid UTF-8 at the call site, as Scribe does),
   multi-slot profiles, pluggable stores, session clock, grants and a weekly OrderedDataStore
   leaderboard, plus compact datatype wire encoding. It has no package manager or tests in the
-  repository and no storage guarantees of its own; its useful ideas are small (computed/transient
-  fields, validation at write, slots) rather than a reason to change storage engines.
+  repository and no storage guarantees of its own. KeepBlox took the small storage-side ideas:
+  `derived`/`computed` fields, a session-only `transient` overlay in the accessor, a `private` porting
+  alias (everything is server-side), and validation at write. Slots were evaluated and left out of
+  the record format: keys are the game's choice, so a second slot is simply another key (`u_<id>_s2`)
+  and needs no core concept. Replication, session clock and grants remain Strata-only features.
 
 ## Feature comparison
 
@@ -191,6 +195,7 @@ ProfileStore's until the store asks for the feature.
 | Write-time validation | bounds/length clamp or reject, enums, set/map/array limits, map key limits, invalid UTF-8 refused | bounds clamp by default or reject, lengths, capped containers, invalid UTF-8 refused | schema function checked on load/update | claim: validation at write, invalid UTF-8 refused |
 | Packed Roblox datatypes | opt-in `datatypes = true` with schema-declared fields | yes, declared datatype fields | no (only shard buffers) | compact wire encoding |
 | Computed / transient / private fields | `derived` (`computed` alias), `transient` overlay in accessor, `private` porting alias (all data is server-only) | derived and timed fields | no | computed, transient, private |
+| Multi-slot profiles | any key scheme (`u_<id>_s2`); no slot layer, by design | no | no | `slots = { count }` |
 | Transactions / trades | `store:trade` / `store:tx`, journals, crash recovery | Exchange | `tx` JSON patch + tx markers | no built-in trade |
 | Purchases / receipts | `processReceipt`, durable receipts, idempotent edits | monetization, gifts, receipt ledger under `_Scribe` | no | grants |
 | Leaderboards | OrderedDataStore mirrors (`leaderboards` option) | Leaderboards | no | weekly OrderedDataStore leaderboard |

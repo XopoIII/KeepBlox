@@ -87,7 +87,9 @@ Small profiles stay as they are.
   manifest and its data in place; new unreferenced shards are harmless garbage.
 - **History keeps its shards.** `versions`, `readVersion` and `restore` work on sharded data. Old
   generations are not deleted automatically, because a backup version of the main key still points at
-  them; the space they use is the price of keeping that history restorable.
+  them; the space they use is the price of keeping that history restorable. Unreferenced shards from a
+  failed or crashed write are harmless garbage too (there is no key-listing API in a live DataStore to
+  collect them; see `bench/Large.md` "Sharded failure and cleanup checks").
 - **Shrinking returns to one key.** Change the data or edit it below `above` and the next save stores it
   directly in the main key again, so turning sharding off afterwards is possible once no sharded
   profile remains.

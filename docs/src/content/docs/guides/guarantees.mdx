@@ -32,7 +32,7 @@ deliberately unsafe library and require it to catch each breach:
 - `tests/unit/Ledger.luau`: "Ledger: a load count that goes down is caught"
 - `tests/unit/Ledger.luau`: "Ledger: the owner's own save is not a foreign write"
 
-A green suite can still miss a fault. So the specs themselves are tested: `tests/Mutate.luau` makes 31
+A green suite can still miss a fault. So the specs themselves are tested: `tests/Mutate.luau` makes 252
 small slips, each in code that keeps a guarantee (a lock check dropped, a schema version not written,
 a copy that shares a table), and runs the whole suite once per slip. Every one must fail it, and every
 one does. The save check is also fuzzed against the store's encoding with thousands of hostile values

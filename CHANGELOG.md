@@ -3,6 +3,62 @@
 Every release is listed here, newest first. The format follows Keep a Changelog, and versions follow
 semantic versioning.
 
+## Unreleased - 2026-12-24
+
+A features release that keeps the default record format ProfileStore-compatible: every new storage
+feature is opt-in, and a server without the option refuses what it cannot read. Sharding, schema
+extensions, packed datatypes, metrics, offline methods, the Lyra importer and session-only schema
+fields are new; existing records load unchanged.
+
+### Added
+
+- **Opt-in sharding for large profiles.** `KeepBlox.store(name, { shard = { above = n } })` splits a
+  profile over `above` bytes (or over the 4 MiB key limit) across immutable shard keys in the
+  `"__KeepBlox_shards"` scope and stores a small manifest in the main key's `Data`. Shards are written
+  first and the manifest is committed last through the lock, so a crash or failed shard write leaves
+  the previous generation intact; old generations are kept for `versions`/`readVersion`/`restore`; a
+  server without `shard` refuses `"sharded"` and leaves the key untouched; compression is tried before
+  sharding when both are on; data shrinking below the threshold returns to one key. Specs in
+  `tests/unit/Shards.luau`, benchmark checks in `bench/Large.md`.
+- **Schema extensions and write-time policy.** Builders `flags`, `set`, `big`, `timed`,
+  `derived` (alias `computed`), `transient`, `private` (porting aid), map `maxKeys`/`maxKeyLength`,
+  plus per-field `policy = "clamp" | "reject"` for bounds and string length; invalid UTF-8 is refused
+  at the write call. `transient` fields live in the accessor's session overlay, start at their default
+  every session and never enter `profile.Data` or a record; `derived`/`computed` are computed on read;
+  `Schema` checks and helpers cover every field.
+- **Typed accessor.** `profile:accessor()` and `KeepBlox.access(store, key)` give `read`, `get`,
+  `set`, `update`, `observe` and `onChanged` over the schema: writes are validated and coerced, refused
+  writes change nothing and raise with the path, derived fields cannot be set, and observers are
+  server-only. Public types are carried in `types/index.d.ts` and checked under both Luau solvers.
+- **Packed Roblox datatypes (`datatypes = true`).** Schema builders `vector2`, `vector3`, `color3`,
+  `udim2`, `numberRange`, `datetime`, `cframe` (`quaternion`, `axis`, `exact` precision) and
+  `enumItem` pack declared fields into tagged buffers while live data keeps real Roblox datatypes;
+  migrations from plain tables are supported; a schema with datatype nodes requires `datatypes = true`;
+  datatype stores skip MemoryStore snapshots and write at `renewFallback`. `bench/Datatypes` measures
+  sizes (for 200 values: CFrame 19,404 -> 15,201 B; small Vector3/Color3 may grow with the JSON buffer
+  wrapper).
+- **Observability.** `store:metrics()` returns copy-safe counters (loads, saves, releases, errors by
+  `onError` kind), `p50`/`p90`/`p99`/`max` durations over a bounded 256-sample window, profile sizes,
+  service health (`healthy`/`degraded`/`outage` over a 120 s window with hysteresis) and DataStore and
+  optional MemoryStore request budgets.
+- **Open Cloud / offline tasks.** `store:loadOffline`, `export`, `updateOffline` and `erase`, plus
+  `versions`/`readVersion`/`restore`, work without a `Players` service or `Player`; offline edits use
+  the same quiet lock and compare-and-set rules, refusing `"inUse"` while a live server holds the key.
+- **Lyra importer.** `KeepBlox.importers.Lyra({ store, key?, convert?, fromVersion? })` reads Lyra's
+  `lyra/records/<name>` direct and sharded files (double-JSON buffers from `lyra/shards/<name>`),
+  resolves transaction envelopes and `lyra/tx/<name>` markers, honours Lyra's MemoryStore lock in
+  `lyra/locks/<name>` (and `steal`), and is validated against a real Lyra save in `bench/ImportCheck`.
+- **Scribe migration and backend research.** Scribe records already load natively; the new
+  [Migrating from Scribe](/KeepBlox/guides/migrating-from-scribe/) guide covers the `_Scribe` ledger,
+  packed buffers, version mapping and rollout, and records the research on Scribe's ProfileStore fork
+  (`SaveAwait`, `UpdateOfflineAsync`, `BeginClose`/`AwaitClose`, `SetSaveSource`, `HasCompletedSave`,
+  `ClassifyError`, etc.) and why `Compat.ProfileStore` is not expanded into that surface.
+- **Benchmarks and docs.** `bench/Trades` compares `store:trade`, `store:tx` and sequential saves
+  (`bench/Trades.md`); `bench/Large` adds sharded partial-write, failed-commit, crash and shrink checks;
+  comparative feature table and time-series notes; `tests/unit/Typings.luau` checks every Schema builder
+  and importer name; `types/index.d.ts` covers the new APIs; the docs dependency tree overrides
+  `domutils` to 4.1.2 so `npm audit` is clean.
+
 ## 0.12.4 - 2026-12-18
 
 A correctness release for purchases. The record format is unchanged, so a rollout is safe in both
