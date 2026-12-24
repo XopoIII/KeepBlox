@@ -153,8 +153,8 @@ function RobloxServices.build(): Services.Services
 		decode = function(text: string): any
 			return httpService:JSONDecode(text)
 		end,
-		compress = function(text: string): buffer
-			return encodingService:CompressBuffer(buffer.fromstring(text), zstd, 3)
+		compress = function(text: string, level: number?): buffer
+			return encodingService:CompressBuffer(buffer.fromstring(text), zstd, level or 9)
 		end,
 		decompress = function(packed: buffer): string
 			return buffer.tostring(encodingService:DecompressBuffer(packed, zstd))

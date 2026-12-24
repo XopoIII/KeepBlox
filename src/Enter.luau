@@ -133,7 +133,7 @@ function Enter.session(
 	end
 	-- The data as stored, before any migration: a profile that did not change is not written again.
 	const storedInput = if context.datatypes and plan.schema
-		then Datatype.pack(plan.schema, record.Data)
+		then Datatype.pack(plan.schema, record.Data, context.datatypes == "compact")
 		else record.Data
 	const stored = if journal then nil else Validate.check(storedInput, "Data", nil, Validate.slicer(clock))
 	const migrated = Migrate.run(plan, record.Data, Migrate.stored(record))
@@ -163,7 +163,7 @@ function Enter.session(
 		handle = function(handler: Inbox.Handler)
 			session.inbox:handle(handler)
 		end,
-	}, plan.schema, context.datatypes == true)
+	}, plan.schema, context.datatypes)
 	-- Migrated data is written at the first renewal, with its new schema version.
 	const encoded = if migrated.changed then nil else stored
 	session = {

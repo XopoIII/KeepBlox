@@ -29,6 +29,8 @@ const lyraImport = KeepBlox.importers.Lyra({
 })
 print(STRATA_SCHEMA, lyraImport)
 const datatypeStore: KeepBlox.Store = KeepBlox.store("Datatypes", { schema = DT_SCHEMA, datatypes = true })
+const compactStore: KeepBlox.Store = KeepBlox.store("Datatypes", { schema = DT_SCHEMA, datatypes = "compact" })
+print(compactStore)
 const datatypeLoad = datatypeStore:load("u_1")
 if datatypeLoad.ok then
 	const data = datatypeLoad.profile:accessor():read()

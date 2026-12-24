@@ -7,13 +7,13 @@ through each library, released, then loaded on a second server and compared byte
 | Library | Payload | Stored and read back | Bytes written | Reads | Writes | Open on B (s) | Errors |
 |---|---|---|---|---|---|---|---|
 | KeepBlox (compress) | 6.0 MiB random | no (loaded without it) | 689 B | 2 | 2 | 0.2 | 0 |
-| KeepBlox (compress + shard) | 6.0 MiB random | yes | 6.4 MiB | 2 | 7 | 1.2 | 0 |
+| KeepBlox (compress + shard) | 6.0 MiB random | yes | 6.4 MiB | 2 | 4 | 0.3 | 0 |
 | Lyra | 6.0 MiB random | yes | 6.8 MiB | 1 | 3 | 0.5 | 0 |
 | Scribe | 6.0 MiB random | no (loaded without it) | 508 B | 2 | 2 | 46.3 | 0 |
 | Strata | 6.0 MiB random | no (loaded without it) | 210 B | 2 | 2 | 46.1 | 0 |
 | ProfileStore | 6.0 MiB random | no (loaded without it) | 210 B | 2 | 1 | 46.1 | 0 |
-| KeepBlox (compress) | 6.0 MiB repeated | yes | 1594 B | 2 | 2 | 0.2 | 0 |
-| KeepBlox (compress + shard) | 6.0 MiB repeated | yes | 1594 B | 2 | 2 | 0.2 | 0 |
+| KeepBlox (compress) | 6.0 MiB repeated | yes | 1530 B | 2 | 2 | 0.2 | 0 |
+| KeepBlox (compress + shard) | 6.0 MiB repeated | yes | 1530 B | 2 | 2 | 0.2 | 0 |
 | Lyra | 6.0 MiB repeated | yes | 949 B | 1 | 2 | 0.4 | 0 |
 | Scribe | 6.0 MiB repeated | no (loaded without it) | 508 B | 2 | 2 | 46.3 | 0 |
 | Strata | 6.0 MiB repeated | no (loaded without it) | 210 B | 2 | 2 | 46.1 | 0 |

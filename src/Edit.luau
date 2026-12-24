@@ -51,7 +51,9 @@ const function limitOf(state: Open.State): number?
 end
 
 const function stored(state: Open.State, data: any): any
-	return if state.base.datatypes and state.plan.schema then Datatype.pack(state.plan.schema, data) else data
+	return if state.base.datatypes and state.plan.schema
+		then Datatype.pack(state.plan.schema, data, state.base.datatypes == "compact")
+		else data
 end
 
 -- Runs `edit` on `data`; on any problem restores it, in place, and says why.

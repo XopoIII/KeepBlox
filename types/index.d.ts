@@ -326,10 +326,14 @@ declare namespace KeepBlox {
 		import?: Importer;
 		leaderboards?: Record<string, ((data: T) => number | undefined) | PeriodLeaderboard<T>>;
 		leaderboardOptions?: { interval?: number; cache?: number };
-		compress?: { above: number };
+		/** Compress profiles over `above` bytes; `level` is Zstandard 1-22 (default 9). */
+		compress?: { above: number; level?: number };
 		shard?: { above: number };
-		/** Pack schema-declared Roblox datatypes into tagged buffers; needs a schema. */
-		datatypes?: boolean;
+		/**
+		 * Pack schema-declared Roblox datatypes into tagged buffers; needs a schema.
+		 * `"compact"` also groups arrays/sets of one datatype into one buffer (newer readers only).
+		 */
+		datatypes?: boolean | "compact";
 		quantities?: Record<string, QuantityDeclaration>;
 	}
 

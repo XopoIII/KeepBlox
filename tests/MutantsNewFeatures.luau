@@ -40,8 +40,8 @@ const MUTANTS: { { file: string, from: string, to: string, breaks: string } } = 
 	},
 	{
 		file = "src/TxWork.luau",
-		from = 'const outcome = TxRecord.settle(context, storeName, id, if all then "done" else "aborted", true)',
-		to = 'const outcome = TxRecord.settle(context, storeName, id, "done", true)',
+		from = 'outcome = TxRecord.settle(context, storeName, id, if all then "done" else "aborted", true)',
+		to = 'outcome = TxRecord.settle(context, storeName, id, "done", true)',
 		breaks = "a transaction with a failed leg is aborted",
 	},
 	{

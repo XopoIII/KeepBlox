@@ -19,7 +19,7 @@ KeepBlox keeps session-locked player profiles on DataStore. It reads and writes 
 ProfileStore and speaks its lock protocol, so a game can switch by changing one `require`, run old and
 new servers side by side during the rollout, and switch back.
 
-> **Status: 0.13.0.** Everything below is proven in the simulator, against ProfileStore, Scribe, Lyra,
+> **Status: 0.14.0.** Everything below is proven in the simulator, against ProfileStore, Scribe, Lyra,
 > ProfileService, DocumentService, Lapis, DataStore2, Suphi's DataStore Module and a game with no
 > library. It is also checked on Roblox's real DataStore, MessagingService and MemoryStore in a private
 > test experience (`tests/live`), overload included. It runs in one live public game (Grabby Pit) since
@@ -56,7 +56,7 @@ virtual servers and random fault schedules:
   at most about 4.2 ms in any one frame.
 - A release can be rolled back without locking out a player who played on it (`writeVersion`).
 
-The checker is checked too: 252 small slips in the code that keeps these promises each make the suite
+The checker is checked too: 270 small slips in the code that keeps these promises each make the suite
 fail (`tests/Mutate.luau`), and the save check is fuzzed against the store's encoding.
 
 ### What it gives you
@@ -74,8 +74,9 @@ fail (`tests/Mutate.luau`), and the save check is fuzzed against the store's enc
   idempotent take.
 - A schema with numbered, testable migrations; deep defaults for template stores. Schema builders for
   flags, sets, big numbers, timed, derived/computed and transient session fields, private (porting aid)
-  fields, map key limits, and packed Roblox datatypes; a typed accessor (`profile:accessor()`) whose
-  path writes clamp or reject per field and refuse invalid UTF-8 at once.
+  fields, map key limits, and packed Roblox datatypes (`datatypes = true`, or `"compact"` groups
+  arrays/sets of one datatype into one buffer); a typed accessor (`profile:accessor()`) whose path
+  writes clamp or reject per field and refuse invalid UTF-8 at once.
 - Save outcomes: `onSaveAnswered` says whether every save landed, and why not, with the release's final
   save marked. `store:metrics()` adds counters, bounded duration percentiles, profile sizes, service
   health and DataStore/MemoryStore budget snapshots for dashboards and alerts.
@@ -91,8 +92,9 @@ fail (`tests/Mutate.luau`), and the save check is fuzzed against the store's enc
   [migration guide](https://xopoiii.github.io/KeepBlox/guides/migrating-from-scribe/) for its `_Scribe`
   ledger and packed buffers.
 - Purchases through `KeepBlox.processReceipt`, and version history with a safe restore that can name
-  the purchases and top-level fields it takes back (`reportLosses`). Optional compression and opt-in
-  sharding for large profiles, and Studio modes that never touch live data.
+  the purchases and top-level fields it takes back (`reportLosses`). Optional compression (Zstandard
+  level 1-22, default 9) and opt-in sharding with parallel shard reads for large profiles, and Studio
+  modes that never touch live data.
 - Types for Luau (`--!strict` throughout) and roblox-ts (`types/index.d.ts`).
 
 ## Performance
@@ -117,13 +119,15 @@ Requests are data store reads + writes. KeepBlox also spends 45.2 MemoryStore un
 its server heartbeat, which is how a dead server is known within seconds and how a crash loses only
 one beat of play. Scribe and Strata run on ProfileStore's records, so their storage numbers track
 ProfileStore's; Lyra keeps its lock in MemoryStore (123.4 units) and shards profiles over 4 MiB,
-which KeepBlox now offers opt-in through `shard = { above = n }` (6.4 MiB in 7 writes for a 6 MiB
-random profile, against Lyra's 6.8 MiB in 3 writes; see [`bench/Large.md`](bench/Large.md), including
-the partial-write, failed-manifest, crash and shrink checks). The full tables, every scenario, large
-profiles and the methodology are in [`bench/Benchmarks.md`](bench/Benchmarks.md);
-[`bench/Trades.md`](bench/Trades.md) records transaction cost (12 requests per transfer for the durable
-`store:trade`/`store:tx` against 4 for two non-atomic saves), and [`bench/Datatypes.md`](bench/Datatypes.md)
-the packed datatype sizes. `luneblox run bench/Report 20` makes the main tables.
+which KeepBlox now offers opt-in through `shard = { above = n }` (6.4 MiB in 4 writes and a 0.3 s open
+for a 6 MiB random profile, against Lyra's 6.8 MiB in 3 writes and 0.5 s; see
+[`bench/Large.md`](bench/Large.md), including the partial-write, failed-manifest, crash and shrink
+checks). The full tables, every scenario, large profiles and the methodology are in
+[`bench/Benchmarks.md`](bench/Benchmarks.md); [`bench/Trades.md`](bench/Trades.md) records transaction
+cost (5 requests per transfer, 2 reads and 3 writes, for the durable `store:trade`/`store:tx` against 4
+for two non-atomic saves), and [`bench/Datatypes.md`](bench/Datatypes.md) the packed datatype sizes
+(compact arrays beat plain tables: 200 Vector3 values 5,004 B -> 3,247 B, CFrames 19,404 B -> 7,515 B).
+`luneblox run bench/Report 20` makes the main tables.
 
 ## Where it comes from
 
@@ -155,7 +159,7 @@ real library.
 
 ## Install
 
-- **Wally:** `KeepBlox = "xopoiii/keepblox@0.13.0"` under `[server-dependencies]`.
+- **Wally:** `KeepBlox = "xopoiii/keepblox@0.14.0"` under `[server-dependencies]`.
 - **pesde:** `pesde add xopoiii/keepblox -t roblox_server -a KeepBlox`.
 - **Studio:** `KeepBlox.rbxm` from the [latest release](https://github.com/XopoIII/KeepBlox/releases/latest).
 

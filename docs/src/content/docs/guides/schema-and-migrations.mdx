@@ -62,8 +62,8 @@ local store = KeepBlox.store("Profiles", { schema = schema })
 | `S.derived(item, compute)` | computed from the whole profile data; never stored (alias `S.computed`) | absent |
 | `S.transient(item)` | session-only: in the accessor overlay, never in `profile.Data` or a record | wrapped item default |
 | `S.private(item)` | porting aid from Strata; KeepBlox is server-only, so every saved field is private already | `item`'s default |
-| `S.vector2` / `S.vector3` / `S.color3` / `S.udim2` | packed Roblox datatype (`datatypes = true`) | zero/identity value |
-| `S.numberRange` / `S.datetime` | packed Roblox datatype (`datatypes = true`) | `0..0` / epoch |
+| `S.vector2` / `S.vector3` / `S.color3` / `S.udim2` | packed Roblox datatype (`datatypes = true` or `"compact"`) | zero/identity value |
+| `S.numberRange` / `S.datetime` | packed Roblox datatype (`datatypes = true` or `"compact"`) | `0..0` / epoch |
 | `S.cframe(options)` | `precision = "quaternion"` (29 B), `"exact"` (49 B), `"axis"` (13 B, position only) | identity |
 | `S.enumItem(enumName, options)` | `EnumItem` of that enum; default from `Enum` or options | first item / `Plastic` |
 | `S.optional(item)` | | nil (absent) |
@@ -132,7 +132,11 @@ assert(profile.Data.coins == 100)
 
 With `datatypes = true` on a schema store, fields declared with the datatype builders are stored as
 compact tagged buffers instead of plain tables. The schema declares which fields are packed; the codec
-only touches those fields. Buffers (tag + payload):
+only touches those fields. With `datatypes = "compact"`, single fields use the same buffers and
+arrays/sets of four or more values of one datatype are grouped into one buffer (an 8-byte header and
+raw payloads without a tag per element), paying the JSON buffer wrapper once for the whole list. Both
+forms load through the same reader; an older server running `datatypes = true` cannot read compact
+groups, so turn `"compact"` on only when every server runs a build that has it. Buffers (tag + payload):
 
 | Field | Value | Bytes |
 |---|---|---:|
@@ -160,15 +164,17 @@ const store = KeepBlox.store("Profiles", { schema = schema, datatypes = true })
 The live `profile.Data` holds real Roblox datatypes; the stored record holds the buffers. Loading
 unpacks them before migrations and the schema check, and saving packs them before validation, so
 `store:edit`, `versions`, `readVersion`, `restore` and the typed accessor all see real datatypes.
-A server without `datatypes = true` (or the previous build, which sees buffers as plain buffers) cannot
-use those fields; open every server with the option. A schema declaring datatype fields refuses to
-open without `datatypes = true` rather than silently handing buffers to the game. Migrate an existing
-plain-table shape with a normal migration before turning datatypes on. Profiles in a datatypes store
-have no MemoryStore snapshots (the packed buffers rule snapshots out), so a crash loses at most
-`renewFallback` seconds for them. Each buffer carries the engine's JSON buffer wrapper, so packing
-pays off for larger records such as CFrames (in `bench/Datatypes.luau` 200 CFrames go from 19,404 B to
-15,201 B, -21.7%) while small Vector3/Color3 values may grow; measure your shape with that script
-before turning it on.
+A server without `datatypes = true` or `"compact"` (or the previous build, which sees buffers as plain
+buffers) cannot use those fields; open every server with the option. A schema declaring datatype
+fields refuses to open without `datatypes` rather than silently handing buffers to the game. Migrate an
+existing plain-table shape with a normal migration before turning datatypes on. Profiles in a datatypes
+store have no MemoryStore snapshots (the packed buffers rule snapshots out), so a crash loses at most
+`renewFallback` seconds for them. Each buffer carries the engine's JSON buffer wrapper, so per-field
+packing pays off for larger records such as CFrames (in `bench/Datatypes.luau` 200 CFrames go from
+19,404 B to 15,201 B, -21.7%) while small Vector3/Color3 values may grow. Compact grouping removes the
+per-element wrapper: 200 Vector3 values go from 5,004 B to 3,247 B (-35.1%), CFrames from 19,404 B to
+7,515 B (-61.3%), Color3 from 6,934 B to 3,247 B (-53.2%) and UDim2 from 11,473 B to 4,315 B
+(-62.4%); measure your shape with that script before turning it on.
 
 ## Migrations
 

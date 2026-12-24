@@ -15,8 +15,8 @@ function Codec.new(): Services.Codec
 		decode = function(text: string): any
 			return serde.decode("json", text)
 		end,
-		compress = function(text: string): buffer
-			return buffer.fromstring(serde.compress("zstd", text, 3))
+		compress = function(text: string, level: number?): buffer
+			return buffer.fromstring(serde.compress("zstd", text, level or 9))
 		end,
 		decompress = function(packed: buffer): string
 			return serde.decompress("zstd", buffer.tostring(packed))

@@ -92,7 +92,7 @@ function Profile.new(
 	spawn: (fn: (...any) -> (), ...any) -> (),
 	backing: Backing,
 	schema: any?,
-	datatypes: boolean?
+	datatypes: (boolean | "compact")?
 ): Profile<any>
 	const profile: any = {
 		Data = record.Data,
@@ -134,7 +134,7 @@ function Profile.new(
 		end,
 	}
 	local made: any = nil
-	made = Accessor.new(profile, schema, spawn, datatypes == true)
+	made = Accessor.new(profile, schema, spawn, datatypes)
 	profile.accessor = function(_: Profile): Accessor.Accessor<any>
 		return made :: Accessor.Accessor<any>
 	end

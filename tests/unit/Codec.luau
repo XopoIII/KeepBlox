@@ -1,6 +1,7 @@
 --!strict
 --- Compressed profiles (Codec): past 4 MB in memory, under it in the store (ProfileService#24,
 --- ProfileStore#7, DocumentService#112).
+const FakeCodec = require("@fakes/Codec")
 const KeepBlox = require("@keepblox")
 const Sim = require("./Sim")
 const Spec = require("../Spec")
@@ -105,13 +106,58 @@ Spec.test("Codec: data too large even compressed is refused, and the last save s
 	Spec.equal(stored(world, "u_1").Data, { log = { "kept" } })
 end)
 
-Spec.test("Codec: compression needs a threshold", function()
+Spec.test("Codec: compression needs a threshold and a valid level", function()
 	Spec.throws(function()
 		KeepBlox.store(
 			"P",
 			{ template = {}, compress = {} :: any, services = World.new(1):server({ name = "A" }).services }
 		)
 	end, "compress needs `above`")
+	for _, level in { 0, 23, 2.5, "9" } do
+		Spec.throws(function()
+			KeepBlox.store("P", {
+				template = {},
+				compress = { above = 100, level = level :: any },
+				services = World.new(1):server({ name = "A" }).services,
+			})
+		end, "compress.level must be a whole number from 1 to 22")
+	end
+	const codec = FakeCodec.new()
+	const text = codec.encode({ blob = string.rep("repeatable data ", 20_000) })
+	Spec.truthy(
+		buffer.len(codec.compress(text)) <= buffer.len(codec.compress(text, 3)),
+		"the default level does not grow"
+	)
+	Spec.equal(codec.decode(codec.decompress(codec.compress(text, 9))).blob, string.rep("repeatable data ", 20_000))
+
+	-- The store passes `level` through, and uses level 9 when none is given.
+	for _, case in { { level = 5, expected = 5 }, { level = nil, expected = 9 } } do
+		const world = World.new(3)
+		const server = world:server({ name = "A", players = 1 })
+		const original = server.services.codec :: any
+		local seen: number? = nil
+		original.compress = function(t: string, level: number?): buffer
+			seen = level
+			return codec.compress(t, level)
+		end
+		const options: any = { above = 100 }
+		if case.level ~= nil then
+			options.level = case.level
+		end
+		const store = KeepBlox.store("Profiles", {
+			template = { blob = "" },
+			compress = options,
+			services = server.services,
+		})
+		Sim.run(world.scheduler, "A", function()
+			const loaded = store:load("u_1")
+			assert(loaded.ok, "loaded")
+			loaded.profile.Data.blob = string.rep("x", 1_000)
+			Spec.equal(loaded.profile:save(), true)
+			loaded.profile:release()
+		end, 60)
+		Spec.equal(seen, case.expected)
+	end
 end)
 
 return nil

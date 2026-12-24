@@ -72,7 +72,16 @@ Spec.test("Issue71: the same trade id sent twice at once applies once", function
 	Spec.equal({ amy.Data.coins, bob.Data.coins }, { 900, 1100 })
 	for _, key in { "u_amy", "u_bob" } do
 		const record = (world.backend:latest("Profiles/global", key) :: any).value
-		Spec.equal(record.MetaData.KeepBlox.trade, nil, `{key}'s journal cleared`)
+		Spec.truthy(record.MetaData.KeepBlox.trade ~= nil, `{key}'s done journal waits for the next write`)
+	end
+	Sim.run(world.scheduler, "A", function()
+		const profiles = store:profiles()
+		Spec.equal(profiles.u_amy:save(), true)
+		Spec.equal(profiles.u_bob:save(), true)
+	end, world.scheduler.now + 30)
+	for _, key in { "u_amy", "u_bob" } do
+		const record = (world.backend:latest("Profiles/global", key) :: any).value
+		Spec.equal(record.MetaData.KeepBlox.trade, nil, `{key}'s journal cleared on the next write`)
 	end
 end)
 

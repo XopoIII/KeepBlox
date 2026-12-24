@@ -8,7 +8,7 @@ const World = require("@fakes/World")
 
 type Scene = LoadRig.Scene
 
--- Two players traded on server T, which died after the fourth write of the trade: "u_1" holds the
+-- Two players traded on server T, which died after the commit write of the trade: "u_1" holds the
 -- journal of a trade that was committed, which its next load must settle (500 coins less the 100).
 const function trade(world: World.World)
 	const server = world:server({ name = "T", players = 2 })
@@ -30,10 +30,10 @@ const function trade(world: World.World)
 		end)
 	end, "T")
 	local running = true
-	while running and writes < 4 do
+	while running and writes < 3 do
 		running = world.scheduler:step()
 	end
-	assert(writes == 4, "the trade's fourth write landed")
+	assert(writes == 3, "the trade's commit write landed")
 	assert(LoadRig.stored(world).MetaData.KeepBlox.trade ~= nil, "u_1 holds a journal")
 	server:crash()
 end

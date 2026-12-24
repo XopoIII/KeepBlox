@@ -119,9 +119,10 @@ libraries can again run side by side while the old version rolls out.
 
 Two features break this, because ProfileStore cannot read what they write:
 
-- **Compression** (`compress` on a native store) stores large profiles as a compressed buffer. Turn it
-  on only once every server runs KeepBlox. KeepBlox reads both forms, so you can turn it off again
-  later, and each profile is stored plain at its next save.
+- **Compression** (`compress` on a native store) stores large profiles as a compressed `zstd1` buffer
+  (Zstandard, level 9 by default, `compress.level` 1-22). Turn it on only once every server runs
+  KeepBlox. KeepBlox reads both forms, so you can turn it off again later, and each profile is stored
+  plain at its next save.
 - **Schema versions** are kept in `MetaData.KeepBlox.schemaVersion`. ProfileStore ignores them, so its
   servers see the migrated data, not the old shape.
 

@@ -51,12 +51,15 @@ const function reload(world: World.World): (number, number)
 	return coinsA, coinsB
 end
 
-Spec.test("Trade: both profiles change together, and the journals are cleared", function()
+Spec.test("Trade: both profiles change together, and the next write clears the journals", function()
 	const world, _, store, a, b = setup()
 	Sim.run(world.scheduler, "A", function()
 		Spec.equal(store:trade("u_a", "u_b", give(100)), { ok = true })
 		Spec.equal(a.Data.coins, 400)
 		Spec.equal(b.Data.coins, 100)
+		Spec.truthy(stored(world, "u_a").MetaData.KeepBlox.trade ~= nil, "a done journal waits for a write")
+		Spec.equal(a:save(), true)
+		Spec.equal(b:save(), true)
 	end, world.scheduler.now + 30)
 	Spec.equal(stored(world, "u_a").Data.coins, 400)
 	Spec.equal(stored(world, "u_b").Data.coins, 100)
@@ -124,6 +127,28 @@ Spec.test("Trade: a profile lost to another server aborts the trade; the other s
 	const _ = server
 end)
 
+Spec.test("Trade: an unnamed commit that failed before landing is retried", function()
+	const world, _, store = setup(28)
+	world.faults:add({ op = "SetAsync", server = "A", error = "502: try again", times = 1 })
+	Sim.run(world.scheduler, "A", function()
+		Spec.equal(store:trade("u_a", "u_b", give(100)), { ok = true })
+	end, world.scheduler.now + 60)
+	Spec.equal(stored(world, "u_a").MetaData.KeepBlox.trade ~= nil, true)
+	const coinsA, coinsB = reload(world)
+	Spec.equal({ coinsA, coinsB }, { 400, 100 })
+end)
+
+Spec.test("Trade: a committed trade keeps its change after a crash before the journals clear", function()
+	const world, server, store = setup(29)
+	Sim.run(world.scheduler, "A", function()
+		Spec.equal(store:trade("u_a", "u_b", give(100)), { ok = true })
+	end, world.scheduler.now + 60)
+	Spec.truthy(stored(world, "u_a").MetaData.KeepBlox.trade ~= nil, "the done journal waits for the next write")
+	server:crash()
+	const coinsA, coinsB = reload(world)
+	Spec.equal({ coinsA, coinsB }, { 400, 100 }, "the committed trade survives the crash")
+end)
+
 Spec.test("Trade: two trades at once run one after the other, and coins are conserved", function()
 	const world, _, store, a, b = setup()
 	const results = {}
@@ -147,7 +172,7 @@ Spec.test("Trade: two trades at once run one after the other, and coins are cons
 end)
 
 -- The server dies right after the n-th write of a trade; another server then loads both players.
-for n = 1, 6 do
+for n = 1, 3 do
 	Spec.test(`Trade: a server dying after write {n} of a trade leaves both or neither`, function()
 		const world, server, store = setup(30 + n)
 		local writes = 0
@@ -238,10 +263,10 @@ Spec.test("Trade: a commit that landed but failed to answer is learnt on the ret
 	world.backend:observe(function(event)
 		if event.store == "Profiles__trades/global" then
 			tradeWrites += 1
-			if tradeWrites == 2 then
-				-- The commit landed; its answer is lost.
+			if tradeWrites == 1 then
+				-- The commit landed; its answer is lost, and the retry writes it again.
 				world.faults:add({
-					op = "UpdateAsync",
+					op = "SetAsync",
 					key = event.key,
 					error = "502: API Services rejected request",
 					times = 1,

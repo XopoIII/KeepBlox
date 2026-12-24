@@ -1,6 +1,7 @@
 --!strict
 --- A store: the profiles of one data store, their renewals, shutdown and offline helpers.
 const Boards = require("./Boards")
+const Codec = require("./Codec")
 const Config = require("./Config")
 const Datatype = require("./Datatype")
 const Edit = require("./Edit")
@@ -47,21 +48,29 @@ function Store.new(name: string, options: Options): Store
 		"KeepBlox: a store needs a template or a schema, and not both"
 	)
 	const plan = Migrate.plan(options.schema, options.version, options.migrations, options.writeVersion)
-	const datatypes = options.datatypes == true
+	const datatypeOption = options.datatypes
+	assert(
+		datatypeOption == nil or datatypeOption == false or datatypeOption == true or datatypeOption == "compact",
+		'KeepBlox: datatypes is true, false or "compact"'
+	)
+	const datatypes = datatypeOption == true or datatypeOption == "compact"
+	const compactDatatypes = datatypeOption == "compact"
 	if datatypes then
 		assert(options.schema, "KeepBlox: datatypes needs a schema")
 	elseif options.schema ~= nil and Datatype.uses(options.schema) then
-		error("KeepBlox: this schema declares Roblox datatypes; open the store with datatypes = true", 2)
+		error('KeepBlox: this schema declares Roblox datatypes; open the store with datatypes = true or "compact"', 2)
 	end
 	const template = if options.schema then Schema.default(options.schema) else Record.copy(options.template)
-	const checkedTemplate = if datatypes then Datatype.pack(plan.schema, template) else template
+	const checkedTemplate = if datatypes then Datatype.pack(plan.schema, template, compactDatatypes) else template
 	assert(
 		type(template) == "table" and Validate.check(checkedTemplate, "template"),
 		"KeepBlox: the template must be storable"
 	)
 	const wipeGuard = WipeGuard.policy(options.wipeGuard)
 	const migratedTemplate = Migrate.template(plan, template, Record.copy)
-	const storedTemplate = if datatypes then Datatype.pack(plan.schema, migratedTemplate) else migratedTemplate
+	const storedTemplate = if datatypes
+		then Datatype.pack(plan.schema, migratedTemplate, compactDatatypes)
+		else migratedTemplate
 	const config = Config.resolve(options.config)
 	const studio = options.studio or "live"
 	assert(
@@ -104,7 +113,7 @@ function Store.new(name: string, options: Options): Store
 		end,
 	}
 	if datatypes then
-		base.datatypes = true
+		base.datatypes = if compactDatatypes then "compact" else true
 	end
 	if options.shard then
 		const shard = Shards.options(options.shard)
@@ -113,11 +122,7 @@ function Store.new(name: string, options: Options): Store
 	end
 	if options.compress then
 		assert(services.codec, "KeepBlox: these services cannot compress")
-		assert(
-			type(options.compress.above) == "number" and options.compress.above > 0,
-			"KeepBlox: compress needs `above`, a positive number of bytes"
-		)
-		base.compress = options.compress
+		base.compress = Codec.options(options.compress)
 	end
 	const boards = if options.leaderboards
 		then Boards.new(function(): Services.Services

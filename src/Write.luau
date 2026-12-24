@@ -1,7 +1,5 @@
 --!strict
---- One write of a session: snapshot, checks, fallback snapshot and lock-guarded call (see Session).
---- Results: "stored", "refused" (last good stays), "failed", "lost" or "handOver". Data is checked before
---- every write; a bad value never blocks a session, hand-over or release; errors name their path.
+--- One write of a session: snapshot, checks, fallback and lock call; results stored/refused/failed/lost/handOver.
 const Call = require("./Call")
 const Codec = require("./Codec")
 const Datatype = require("./Datatype")
@@ -68,7 +66,9 @@ function Write.run(
 		end
 	end
 	-- Datatype fields are packed to tagged buffers before storage checks and encoding.
-	local storedData = if context.datatypes and schema then Datatype.pack(schema, storable) else storable
+	local storedData = if context.datatypes and schema
+		then Datatype.pack(schema, storable, context.datatypes == "compact")
+		else storable
 	-- A large store's check allows the full size and compares large unchanged data without text.
 	const elevated = context.compress ~= nil or context.shard ~= nil
 	const wantText = elevated or session.storedSize <= Snapshots.WALK_LIMIT

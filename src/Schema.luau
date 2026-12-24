@@ -170,7 +170,7 @@ Schema.transient = SchemaExtras.transient
 --> Porting aid from Strata: KeepBlox is server-only, so every field is private already.
 Schema.private = SchemaExtras.private
 
---> Packed Roblox datatypes (opt-in with `datatypes = true` on the store).
+--> Packed Roblox datatypes (opt-in with `datatypes = true` or `"compact"` on the store).
 Schema.vector2 = SchemaExtras.vector2
 Schema.vector3 = SchemaExtras.vector3
 Schema.color3 = SchemaExtras.color3

@@ -36,7 +36,7 @@ export type Context = {
 	--> Profiles over `above` bytes are split across shard keys (see Shards).
 	shard: Shards.Options?,
 	--> Pack schema-declared Roblox datatype fields into buffers (see Datatype). Needs a schema.
-	datatypes: boolean?,
+	datatypes: (boolean | "compact")?,
 	--> Counters, durations, health and budget snapshot for `store:metrics()`.
 	metrics: Metrics.Metrics?,
 	--> This server's MemoryStore beat is landing (see Lease); every write tells newcomers so.

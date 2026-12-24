@@ -289,6 +289,7 @@ for _, more in
 		require("./MutantsNewFeatures"), -- losses, save answers, named edits, transactions and quantities
 		require("./MutantsIssue71"), -- trade order, failed-write memory, wipe guard snapshots and options
 		require("./MutantsIssue74"), -- a purchase grant that yields is stopped, cancelled and rolled back
+		require("./MutantsOptimization"), -- compression levels, adaptive/parallel shards, compact datatypes, trades
 	} :: { { Mutant } }
 do
 	for _, mutant in more do

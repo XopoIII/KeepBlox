@@ -59,6 +59,9 @@ not saved: Data: about 5200000 bytes, still over the 4194304 byte limit when com
   Roblox would store, so the save compresses that text instead of encoding the profile a second time;
   the Zstandard call is the only work it adds. `bench/Run` measures it, and a profile holding a buffer
   is never compressed, so the text is always valid JSON.
+- **Level.** `compress = { above = n, level = 9 }` sets the Zstandard level from 1 to 22; the default
+  is 9. Higher levels usually store smaller values at more CPU time, and all levels use the same
+  `zstd1` format, so every KeepBlox server reads them.
 - `above` must be a positive number of bytes, and the store needs the engine's compression (the real
   services have it).
 
@@ -75,8 +78,9 @@ With `shard = { above = n }`, a profile whose data is over `n` bytes (or over th
 not stored compressed is split across immutable shard keys in the scope `"__KeepBlox_shards"`. The main
 key's `Data` becomes a small manifest
 `{ __KeepBlox = "shards", v = 1, n = count, g = generation, z = textLength }`; each shard holds one
-slice of the profile's JSON text (chunks split on UTF-8 boundaries, so buffers and Unicode are kept).
-Small profiles stay as they are.
+slice of the profile's JSON text. Slices are measured with the same exact wrapper size as any write
+and split on UTF-8 boundaries, so each shard fits the 4 MB key limit (a 6 MiB random profile takes
+two shards) and buffers and Unicode are kept. Small profiles stay as they are.
 
 - **Opt-in, and every server needs it.** A KeepBlox without `shard` refuses to load a sharded profile
   with `"sharded"`, gives the key back, and leaves the manifest and its shards untouched. ProfileStore
@@ -85,6 +89,10 @@ Small profiles stay as they are.
 - **Shards first, manifest last.** A save writes the new generation's shards and then commits the
   manifest in the lock-guarded write of the main key. A crash or a failed write leaves the previous
   manifest and its data in place; new unreferenced shards are harmless garbage.
+- **Shard reads run together.** Loading a sharded profile reads its shards in parallel, so the open
+  waits for the slowest read instead of the sum of them. Each shard keeps its own retry, backoff,
+  deadline and closing checks; a missing or mismatched shard refuses the load and leaves the manifest
+  untouched.
 - **History keeps its shards.** `versions`, `readVersion` and `restore` work on sharded data. Old
   generations are not deleted automatically, because a backup version of the main key still points at
   them; the space they use is the price of keeping that history restorable. Unreferenced shards from a
@@ -98,6 +106,9 @@ Small profiles stay as they are.
   services have it).
 - **Trades stay within one key.** `store:trade` and `store:tx` write their journal into the main key, so
   data over the 4 MB limit cannot take part in a trade; a sharded profile that fits under 4 MB can.
+- **Measured in `bench/Large.md`:** a 6 MiB random profile with `compress` (level 9) and `shard` is
+  stored and read back in 4 writes (claim, two shards and the manifest commit) and opens on another
+  server in 0.3 s; a 6 MiB repeated profile compresses to 1,530 bytes.
 
 ## The engine's write
 

@@ -102,7 +102,12 @@ const function related(a: { string | number }, b: { string | number }): boolean
 	return isPrefix(a, b) or isPrefix(b, a)
 end
 
-function Accessor.new(profile: any, schema: any, spawn: (...any) -> (), datatypes: boolean?): Accessor<any>
+function Accessor.new(
+	profile: any,
+	schema: any,
+	spawn: (...any) -> (),
+	datatypes: (boolean | "compact")?
+): Accessor<any>
 	const entries: { Entry } = {}
 	const overlay = Transient.new()
 
@@ -214,7 +219,9 @@ function Accessor.new(profile: any, schema: any, spawn: (...any) -> (), datatype
 		parent[key] = assigned
 		local problem: string? = if schema then Schema.check(schema, profile.Data) else nil
 		if problem == nil then
-			const stored = if datatypes == true and schema then Datatype.pack(schema, profile.Data) else profile.Data
+			const stored = if datatypes and schema
+				then Datatype.pack(schema, profile.Data, datatypes == "compact")
+				else profile.Data
 			const encoded, refusal = Validate.check(stored, "Data", math.huge, nil, false)
 			if encoded == nil then
 				problem = refusal

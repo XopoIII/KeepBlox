@@ -71,8 +71,9 @@ export type Options = {
 	--> servers with the same option can read them.
 	shard: Shards.Options?,
 	--> Pack fields declared as Roblox datatypes in the schema into tagged buffers (see Datatype).
-	--> Off by default: reading them needs a server with this option too.
-	datatypes: boolean?,
+	--> `true` packs each field separately; `"compact"` also groups arrays/sets of one datatype into
+	--> one buffer (newer readers only). Off by default: reading them needs a server with this option.
+	datatypes: (boolean | "compact")?,
 	--> Limited stocks sold from every server without overselling (see Quantity).
 	quantities: { [string]: Quantity.Declaration }?,
 }

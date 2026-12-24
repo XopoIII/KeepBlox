@@ -62,7 +62,7 @@ Spec.test("Shards: a profile over `above` is split across keys and loads back ex
 	const record = main(world, "u_1")
 	Spec.equal(record.Data.__KeepBlox, "shards")
 	Spec.equal(record.Data.v, 1)
-	Spec.equal(record.Data.n >= 4, true, `split into {record.Data.n} shards`)
+	Spec.equal(record.Data.n, 2, `4.5 MiB split into {record.Data.n} shards, not one per 1.5 MiB`)
 	const first = shardValue(world, "u_1", record.Data, 1)
 	Spec.equal(first.__KeepBlox, "shard")
 	Spec.equal(first.i, 1)

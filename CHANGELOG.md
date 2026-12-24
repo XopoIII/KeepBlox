@@ -3,6 +3,55 @@
 Every release is listed here, newest first. The format follows Keep a Changelog, and versions follow
 semantic versioning.
 
+## 0.14.0 - 2026-12-24
+
+An optimization release that keeps the default record format ProfileStore-compatible and every
+existing guarantee. All new storage forms stay opt-in and versioned; existing profiles load unchanged.
+
+### Added
+
+- **Compact grouped datatypes (`datatypes = "compact"`).** On a schema store, arrays/sets of four or
+  more values of one datatype are stored in one tagged buffer (8-byte `KBG1` header plus raw payloads)
+  instead of one wrapped buffer per element, while single fields keep their per-field buffers. Older
+  per-field `datatypes = true` records still load through the same reader; an older server without
+  `"compact"` cannot read grouped arrays, so enable it only after all servers run a build that has it.
+  In `bench/Datatypes.md` (200 values) compact groups cut Vector3 from 5,004 B to 3,247 B (-35.1%),
+  CFrame from 19,404 B to 7,515 B (-61.3%), Color3 from 6,934 B to 3,247 B (-53.2%) and UDim2 from
+  11,473 B to 4,315 B (-62.4%). Specs in `tests/unit/DatatypeCompact.luau`.
+- **Compression level (`compress.level`).** `compress = { above = n, level = 9 }` accepts Zstandard
+  level 1-22 and defaults to 9 (previously 3). All levels keep the same `zstd1` format, so every
+  KeepBlox server reads them; `compress.level` is checked when the store opens.
+
+### Changed
+
+- **Adaptive, parallel sharding.** Shard slices are measured with the exact serialized wrapper check
+  rather than a fixed 1.5 MB chunk, and a sharded profile loads its shards together, keeping retry,
+  backoff, deadline, closing and index-ordered validation rules. In `bench/Large.md` a 6 MiB random
+  profile with `compress` and `shard` now takes 4 writes and opens on another server in 0.3 s (was 7
+  writes and 1.2 s), storing 6.4 MiB; the 2-shard split still fits every wrapper under the key limit,
+  including escaped payloads and UTF-8 boundaries. Specs in `tests/unit/ShardReads.luau` and
+  `tests/unit/Shards.luau`.
+- **Trades write less and still survive crashes.** Unnamed `store:trade`/`store:tx` calls no longer
+  create an open record before writing the profiles: the done record is written once at commit and
+  retried until answered or closing (writing the same done record again is harmless). Named
+  transactions keep the open-record claim for idempotency. Committed trades leave their journals to be
+  cleared by each profile's next write or release instead of writing every profile twice. With the
+  same crash recovery, a two-player transfer now costs 5 requests (2 reads, 3 writes) against 12
+  before, and 4 for two sequential non-atomic saves (`bench/Trades.md`). Durability of a committed
+  trade before its journal clears has its own spec.
+- **Default compression is level 9**, which stores smaller values in the same format
+  (`bench/Large.md`: a 6 MiB repeated profile 1,594 B -> 1,530 B) while staying inside the codec
+  frame budgets.
+
+### Tests and evidence
+
+- Full suite: 644 specs pass (640 plus new shard and trade specs, with compact/codec assertions added)
+  and all gates pass.
+- Mutation suite: 270 mutants (252 plus 18 for the optimization pass) all killed.
+- Benchmarks re-run on 2026-12-24: `Report 20` (unchanged default rows: 0 violations, crash 4 steps,
+  slowest open 9.3 s, 0 failed opens of 2,624, 13.1 reads + 13.1 writes, 45.2 MemoryStore units),
+  `Large`, `Trades`, `Datatypes`, `Run`, `ImportCheck`, `Retry`, `Frontier` and `Heartbeat`.
+
 ## 0.13.0 - 2026-12-24
 
 A features release that keeps the default record format ProfileStore-compatible: every new storage

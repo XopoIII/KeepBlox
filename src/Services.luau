@@ -139,8 +139,9 @@ export type Codec = {
 	--> JSON text of a storable value (`HttpService:JSONEncode`), and back (`JSONDecode`).
 	encode: (value: any) -> string,
 	decode: (text: string) -> any,
-	--> Zstandard (`EncodingService:CompressBuffer`), and back (`DecompressBuffer`).
-	compress: (text: string) -> buffer,
+	--> Zstandard (`EncodingService:CompressBuffer`), and back (`DecompressBuffer`). `level` is the
+	--> Zstandard level 1-22; implementations default to the library's compression level when nil.
+	compress: (text: string, level: number?) -> buffer,
 	decompress: (packed: buffer) -> string,
 }
 

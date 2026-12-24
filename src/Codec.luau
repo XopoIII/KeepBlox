@@ -17,11 +17,40 @@ const Validate = require("./Validate")
 export type Options = {
 	--> Bytes of data from which a profile is compressed.
 	above: number,
+	--> Zstandard level 1-22 (default 9). Higher levels store smaller values at more CPU time.
+	level: number?,
 }
 
-const MARK = "zstd1"
-
 const Codec = {}
+
+const MARK = "zstd1"
+--> Zstandard's usual range; level 9 is the library default: much smaller than level 3 for a
+--> fraction of the slowest levels' time (bench/Run measures it).
+const DEFAULT_LEVEL = 9
+
+Codec.DEFAULT_LEVEL = DEFAULT_LEVEL
+
+--> Checks `options` when a store opens; nil stays nil.
+function Codec.options(value: any): Options?
+	if value == nil then
+		return nil
+	end
+	assert(type(value) == "table", "KeepBlox: compress must be a table with `above`")
+	assert(
+		type(value.above) == "number" and value.above > 0,
+		"KeepBlox: compress needs `above`, a positive number of bytes"
+	)
+	if value.level ~= nil then
+		assert(
+			type(value.level) == "number"
+				and value.level == math.floor(value.level)
+				and value.level >= 1
+				and value.level <= 22,
+			"KeepBlox: compress.level must be a whole number from 1 to 22"
+		)
+	end
+	return { above = value.above, level = value.level }
+end
 
 --> Whether `data` is a compressed profile.
 function Codec.packed(data: any): boolean
@@ -53,7 +82,8 @@ function Codec.pack(codec: Services.Codec?, options: Options?, data: any, encode
 	end
 	-- The check built the JSON text already, and a profile holding a buffer is never compressed, so
 	-- the text is valid JSON: compress it rather than encoding the whole profile a second time.
-	const packed = { __KeepBlox = MARK, z = codec.compress(encoded.text or codec.encode(data)) }
+	const packed =
+		{ __KeepBlox = MARK, z = codec.compress(encoded.text or codec.encode(data), options.level or DEFAULT_LEVEL) }
 	const checked = Validate.check(packed, "Data")
 	if checked == nil then
 		return nil, `Data: about {size} bytes, still over the {Validate.LIMIT} byte limit when compressed`

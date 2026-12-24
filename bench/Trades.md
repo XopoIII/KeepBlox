@@ -7,6 +7,6 @@ out of the measured window. DataStore requests are counted by the simulator's bu
 
 | Transaction shape | Reads per transfer | Writes per transfer | Requests per transfer | Virtual seconds per 100 | Failures | Coins conserved |
 |---|---|---|---|---|---|---|
-| `store:trade` (durable, journaled) | 6.0 | 6.0 | 12.0 | 89.6 | 0 | yes |
-| `store:tx` (two keys, durable, journaled) | 6.0 | 6.0 | 12.0 | 89.6 | 0 | yes |
+| `store:trade` (durable, journaled) | 2.0 | 3.0 | 5.0 | 45.0 | 0 | yes |
+| `store:tx` (two keys, durable, journaled) | 2.0 | 3.0 | 5.0 | 45.0 | 0 | yes |
 | Sequential `profile:save()` of both (no atomicity) | 2.0 | 2.0 | 4.0 | 30.2 | 0 | yes |

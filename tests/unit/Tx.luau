@@ -84,6 +84,26 @@ Spec.test("Tx: three profiles change together, journals clear, and a reload keep
 	Spec.equal({ reloadedA, reloadedB, reloadedC }, { 200, 60, 40 })
 end)
 
+Spec.test("Tx: a named transaction whose profile write fails is aborted, not committed", function()
+	const world, store, a, b, c = setup(32)
+	world.faults:add({ op = "UpdateAsync", key = "u_b", server = "A", error = "502: down", times = 1 })
+	Sim.run(world.scheduler, "A", function()
+		const change = function(x: any, y: any, z: any)
+			x.coins -= 100
+			y.coins += 60
+			z.coins += 40
+		end
+		const result = store:tx({ "u_a", "u_b", "u_c" }, change, { id = "tx:failed-leg" })
+		Spec.equal(result.ok, false)
+		Spec.equal({ a.Data.coins, b.Data.coins, c.Data.coins }, { 300, 0, 0 })
+		const record = (world.backend:latest("Profiles__trades/global", "tx:failed-leg") :: any).value
+		Spec.equal(record.state, "aborted")
+		const retry = store:tx({ "u_a", "u_b", "u_c" }, change, { id = "tx:failed-leg" })
+		Spec.equal(retry, { ok = false, reason = "failed", message = "the transaction was aborted" })
+		Spec.equal({ a.Data.coins, b.Data.coins, c.Data.coins }, { 300, 0, 0 })
+	end, world.scheduler.now + 120)
+end)
+
 Spec.test("Tx: a named transaction applies once", function()
 	const world, store, a, b, c = setup()
 	Sim.run(world.scheduler, "A", function()

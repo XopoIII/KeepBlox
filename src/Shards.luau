@@ -18,6 +18,8 @@ local Call = require("./Call")
 const Codec = require("./Codec")
 const Delta = require("./Delta")
 const Services = require("./Services")
+const ShardChunks = require("./ShardChunks")
+const ShardReads = require("./ShardReads")
 const Validate = require("./Validate")
 
 export type Options = {
@@ -29,9 +31,6 @@ const MARK = "shards"
 const SHARD_MARK = "shard"
 const VERSION = 1
 const SCOPE = "__KeepBlox_shards"
--- Each shard stores a slice of the profile's JSON text. Well under half the key limit leaves room
--- for the shard wrapper and the outer JSON escaping of quotes and backslashes.
-const CHUNK = 1_500_000
 
 const Shards = {}
 
@@ -86,30 +85,12 @@ function Shards.write(context: any, key: string, data: any): (any?, string?, boo
 	if type(text) ~= "string" then
 		return nil, "the profile could not be encoded for sharding", false
 	end
-	const chunks = {}
-	local position = 1
-	while position <= #text do
-		local stop = math.min(#text, position + CHUNK - 1)
-		-- `utf8.len` with an end that cuts a character still counts its valid prefix, so walk back
-		-- while the byte after the cut is a UTF-8 continuation byte (0x80..0xBF).
-		while stop > position and stop < #text do
-			const following = string.byte(text, stop + 1)
-			if following < 0x80 or following >= 0xC0 then
-				break
-			end
-			stop -= 1
-		end
-		const chunk = string.sub(text, position, stop)
-		if utf8.len(chunk) == nil then
-			return nil, "the profile text is not valid UTF-8", false
-		end
-		table.insert(chunks, chunk)
-		position = stop + 1
-	end
-	if #chunks == 0 then
-		table.insert(chunks, "")
-	end
 	const gen = generation(context)
+	const split = ShardChunks.split(text, gen)
+	if not split.ok then
+		return nil, split.error, false
+	end
+	const chunks = split.chunks
 	const store = storeOf(context)
 	const clock = context.services.clock
 	const timeout = context.config.callTimeout
@@ -156,36 +137,16 @@ function Shards.read(context: any, key: string, stored: any): (any?, string?, st
 	then
 		return nil, "shard", "the sharded profile has an unreadable manifest"
 	end
-	const clock = context.services.clock
-	const config = context.config
-	const deadline = context.deadline or (clock.now() + config.loadTimeout)
 	const store = storeOf(context)
-	const closing = context.closing :: (() -> boolean)?
+	const values, failure, failureMessage = ShardReads.fetch(context, store, manifest, function(index: number): string
+		return shardKey(key, manifest.g, index)
+	end)
+	if failure ~= nil or values == nil then
+		return nil, failure or "timeout", failureMessage
+	end
 	const chunks = {}
-	local delay = config.backoffMin
 	for index = 1, manifest.n do
-		const skey = shardKey(key, manifest.g, index)
-		local value: any = nil
-		while true do
-			if closing ~= nil and closing() then
-				return nil, "closing", "the server is closing while the profile's shards are read"
-			end
-			const remaining = deadline - clock.now()
-			if remaining <= 1e-6 then
-				return nil, "timeout", `shard {index} of {manifest.n} could not be read before the deadline`
-			end
-			const ok, result, err =
-				Call.run(clock, math.min(config.callTimeout, remaining), store.GetAsync, store, skey, false)
-			if ok then
-				value = result
-				break
-			end
-			if clock.now() + delay >= deadline then
-				return nil, "timeout", `shard {index} of {manifest.n} could not be read: {err}`
-			end
-			clock.wait(delay)
-			delay = math.min(delay * 2, config.backoffMax)
-		end
+		const value = values[index]
 		if
 			type(value) ~= "table"
 			or value.__KeepBlox ~= SHARD_MARK

@@ -28,7 +28,7 @@ const lostHere: { [Session.Session]: boolean } = setmetatable({}, { __mode = "k"
 const function stored(context: Session.Context, data: any): (any, string?)
 	const value, problem = Migrate.store(context.plan, Record.copy(data))
 	if value ~= nil and problem == nil and context.datatypes and context.plan.schema then
-		return Datatype.pack(context.plan.schema, value), nil
+		return Datatype.pack(context.plan.schema, value, context.datatypes == "compact"), nil
 	end
 	return value, problem
 end
@@ -162,7 +162,7 @@ function TxWork.run(
 		afters[index] = after
 		const label = if #sessions == 2 then (if index == 1 then "dataA" else "dataB") else `data{index}`
 		const checked = if context.datatypes and context.plan.schema
-			then Datatype.pack(context.plan.schema, after)
+			then Datatype.pack(context.plan.schema, after, context.datatypes == "compact")
 			else after
 		local _, refusal = Validate.check(checked, label)
 		if refusal == nil and context.plan.schema then
@@ -184,24 +184,26 @@ function TxWork.run(
 		storeds[index], kepts[index] = storedAfter, storedBefore
 	end
 	const id = givenId or context.services.guid()
-	local claimed = false
-	local found: any? = nil
-	const opened = Call.update(clock, context.config.callTimeout, store, id, function(value: any): any
-		claimed, found = false, nil
-		if value == nil then
-			claimed = true
-			return { state = "open", keys = recordKeys, at = clock.time() }
+	if givenId ~= nil then
+		local claimed = false
+		local found: any? = nil
+		const opened = Call.update(clock, context.config.callTimeout, store, id, function(value: any): any
+			claimed, found = false, nil
+			if value == nil then
+				claimed = true
+				return { state = "open", keys = recordKeys, at = clock.time() }
+			end
+			found = value
+			return nil
+		end)
+		if not opened then
+			undo()
+			return { ok = false, reason = "failed", message = "the transaction record could not be written" }
 		end
-		found = value
-		return nil
-	end)
-	if not opened then
-		undo()
-		return { ok = false, reason = "failed", message = "the transaction record could not be written" }
-	end
-	if not claimed then
-		undo()
-		return existing(found, recordKeys)
+		if not claimed then
+			undo()
+			return existing(found, recordKeys)
+		end
 	end
 	-- A write that failed may still have landed ("a failed write does not always guarantee that the
 	-- backend write did not occur"), so a side counts as touched once its write was tried.
@@ -213,7 +215,12 @@ function TxWork.run(
 			all = write(session.context, session, storeds[index], { id = id, before = kepts[index] }) == "ok"
 		end
 	end
-	const outcome = TxRecord.settle(context, storeName, id, if all then "done" else "aborted", true)
+	local outcome: string? = nil
+	if givenId == nil then
+		outcome = if all then TxRecord.commitUnnamed(context, storeName, id, recordKeys) else "aborted"
+	else
+		outcome = TxRecord.settle(context, storeName, id, if all then "done" else "aborted", true)
+	end
 	if outcome == nil then
 		-- The server is closing and the outcome is still unknown (a "done" may have landed and failed to
 		-- answer). Nothing is undone and the journals stay: each profile settles it when it next loads,
@@ -221,11 +228,11 @@ function TxWork.run(
 		return { ok = false, reason = "failed", message = "the transaction settles when the profiles next load" }
 	end
 	if outcome == "done" then
-		-- Committed: the journals go with the next writes if not now.
+		-- Committed: the journals are cleared by each profile's next write or release, saving two
+		-- writes per committed trade. A crash before then is harmless: a done record keeps the data
+		-- and the next load settles the leftover journal (see Tx.recover).
 		for _, session in sessions do
-			if write(session.context, session, nil, false) ~= "ok" then
-				session.clearJournal = true
-			end
+			session.clearJournal = true
 		end
 		return if givenId ~= nil then { ok = true, applied = true } else { ok = true }
 	end

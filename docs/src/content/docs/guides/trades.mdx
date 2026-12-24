@@ -81,22 +81,32 @@ order, so two trades on overlapping profiles never wait on each other forever.
 
 <Steps>
 
-1. A trade record is created in the data store `"<store>__trades"`, under a new GUID, with the state
-   `"open"`, both keys and the time.
+1. A named transaction (`{ id = ... }`) first claims its record in `"<store>__trades"`, created with
+   that id, the state `"open"`, both keys and the time. An unnamed trade has a fresh GUID and skips
+   this step: its record is written only at commit.
 
 2. Each profile is written with its changed data and a journal: the trade's id and that profile's
    data from before the trade. The journal lives in the record's `MetaData.KeepBlox.trade`.
 
-3. The trade record goes from `"open"` to `"done"` in one `UpdateAsync`. This is the commit point:
-   once the record says `"done"`, the trade has happened.
+3. The trade record is written as `"done"`: an unnamed trade writes it once (retried with backoff if
+   the call fails; writing the same done record again is harmless), and a named transaction moves its
+   `"open"` record to `"done"` in one `UpdateAsync`. This is the commit point: once the record says
+   `"done"`, the trade has happened.
 
-4. Each profile is written again with the journal cleared. If that write fails, the journal is
-   cleared by the profile's next write instead.
+4. The journals are left for each profile's next write or release, which clears them in the write it
+   already makes; a trade adds no cleanup writes of its own. If that write fails, the profile's next
+   write clears the journal instead.
 
 </Steps>
 
-If either profile's write in step 2 did not land, step 3 moves the record to `"aborted"` instead, and
-both profiles are written back with their data from before and the journal cleared.
+If either profile's write in step 2 did not land, the transaction is aborted: a named transaction
+moves its record to `"aborted"`, an unnamed one leaves no record, and every profile whose write was
+attempted is written back with its data from before and the journal cleared.
+
+An unnamed two-profile trade costs two profile writes and one commit record write (two reads and three
+writes); a named transaction adds the open-record claim (four reads and four writes). Sequential saves
+of both profiles cost two reads and two writes but have no atomicity. `bench/Trades.md` measures both
+transaction shapes against sequential saves.
 
 A profile snapshot in MemoryStore (see [How it works](/KeepBlox/guides/how-it-works/)) is never taken
 of a profile in a trade, so no snapshot can hold a half-applied trade.
@@ -106,8 +116,9 @@ of a profile in a trade, so no snapshot can hold a half-applied trade.
 A server can die at any point in those steps. The profile it was writing then holds a journal. The
 next load of that key settles the trade before anything else, from the trade record:
 
-- a record still `"open"` (or missing) is moved to `"aborted"` in one `UpdateAsync`, so exactly one
-  outcome wins even when two servers settle the same trade at once;
+- a record still `"open"` is moved to `"aborted"` in one `UpdateAsync`; a missing record (an unnamed
+  trade that died before commit) is written as `"aborted"`. Exactly one outcome wins even when two
+  servers settle the same trade at once;
 - `"done"` keeps the profile's data as stored;
 - `"aborted"` puts back the data from before, taken from the journal.
 
@@ -141,7 +152,7 @@ trade returns. Its data is frozen then, as for any lost session (see
 | `"error"` | `change` threw. `message` holds the error. | Nothing; both profiles are put back. |
 | `"refused"` | A changed profile cannot be stored, or breaks the schema. `message` names the path. | Nothing; both profiles are put back. |
 | `"lost"` | A profile's session ended or started releasing before the trade began, or a profile's write in step 2 did not land (the key was owned elsewhere, or the call failed). | The trade is aborted; both profiles are put back. |
-| `"failed"` | The trade record could not be created; or both writes landed but the record ended `"aborted"`; or the server is closing and the outcome is still unknown. | Put back, except in the last case: then the journals stay, and each profile settles the trade when it next loads. |
+| `"failed"` | A named transaction's record could not be created; or both writes landed but the record ended `"aborted"`; or the server is closing and the outcome is still unknown. | Put back, except when the outcome is unknown: then the journals stay, and each profile settles the trade when it next loads. |
 
 Only `{ ok = true }` means the trade happened. Give the items in the game's UI after that, not before.
 
