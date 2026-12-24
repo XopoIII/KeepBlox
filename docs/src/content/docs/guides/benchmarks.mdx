@@ -16,9 +16,10 @@ luneblox run bench/Trades         # transaction cost: trade, tx and sequential s
 ```
 
 These are simulator figures. The KeepBlox rows did not change when the benchmarks were re-measured on
-2026-09-30 with the budget model measured live. On Roblox's real services calls take 0.3-0.6 s each, so
-hand-overs (4.2-4.6 s against 3.2 s) and crash takeovers (11.6-12.9 s against 9.1 s) are slower. The
-*No library* row is a game's own `GetAsync` / `SetAsync` code, as the Roblox guides teach.
+2026-09-30 with the budget model measured live, and were measured again unchanged on 2026-12-24 after
+the opt-in features were added. On Roblox's real services calls take 0.3-0.6 s each, so hand-overs
+(4.2-4.6 s against 3.2 s) and crash takeovers (11.6-12.9 s against 9.1 s) are slower. The *No library*
+row is a game's own `GetAsync` / `SetAsync` code, as the Roblox guides teach.
 
 `bench/Trades.md` holds the applied transaction-cost table (`store:trade`, `store:tx` and sequential
 saves), `bench/Large.md` the large-profile table including KeepBlox's sharded partial-write,

@@ -117,9 +117,13 @@ Requests are data store reads + writes. KeepBlox also spends 45.2 MemoryStore un
 its server heartbeat, which is how a dead server is known within seconds and how a crash loses only
 one beat of play. Scribe and Strata run on ProfileStore's records, so their storage numbers track
 ProfileStore's; Lyra keeps its lock in MemoryStore (123.4 units) and shards profiles over 4 MiB,
-which KeepBlox now offers opt-in through `shard = { above = n }` (see `bench/Large.md`). The
-full tables, every scenario, large profiles and the methodology are in
-[bench/Benchmarks.md](bench/Benchmarks.md); `luneblox run bench/Report 20` makes them.
+which KeepBlox now offers opt-in through `shard = { above = n }` (6.4 MiB in 7 writes for a 6 MiB
+random profile, against Lyra's 6.8 MiB in 3 writes; see [`bench/Large.md`](bench/Large.md), including
+the partial-write, failed-manifest, crash and shrink checks). The full tables, every scenario, large
+profiles and the methodology are in [`bench/Benchmarks.md`](bench/Benchmarks.md);
+[`bench/Trades.md`](bench/Trades.md) records transaction cost (12 requests per transfer for the durable
+`store:trade`/`store:tx` against 4 for two non-atomic saves), and [`bench/Datatypes.md`](bench/Datatypes.md)
+the packed datatype sizes. `luneblox run bench/Report 20` makes the main tables.
 
 ## Where it comes from
 

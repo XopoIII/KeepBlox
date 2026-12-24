@@ -268,6 +268,18 @@ through each library, released, then loaded on a second server and compared byte
 | Strata | 6.0 MiB repeated | no (loaded without it) | 210 B | 2 | 2 | 46.1 | 0 |
 | ProfileStore | 6.0 MiB repeated | no (loaded without it) | 210 B | 2 | 1 | 46.1 | 0 |
 
+## Sharded failure and cleanup checks
+
+KeepBlox with `compress` and `shard` on the 6 MiB random payload: the first save commits, then one failure or crash is injected and a second server loads the key. *Saved as expected* means the save answered as the case requires and the main key was left or committed accordingly.
+
+| Scenario | Saved as expected | Reloaded on B | Byte for byte | What happened to shards |
+|---|---|---|---|---|
+| partial shard write (shard 2 fails) | yes | yes | yes | previous manifest kept; partial shard left as unreferenced garbage |
+| manifest commit fails after shards | yes | yes | yes | previous manifest kept; new generation left as unreferenced garbage |
+| crash after a committed sharded save | yes | yes | yes | new generation loaded; old generation shards kept for versions |
+| shrinks below the threshold | yes | yes | yes | one key again; old generation shards kept |
+
+
 ## Versions
 
 - KeepBlox: this branch
@@ -313,11 +325,21 @@ replication layer over ProfileStore (its storage figures are ProfileStore's). Bo
 the same adapters, scenarios and seeds anyway, because a claim about size and speed is answered with
 numbers rather than an opinion.
 
+### Sharded failure and cleanup checks
+
+`bench/LargeShards.luau` adds four KeepBlox cases on the 6 MiB random payload: a partial shard write
+(shard 2 fails after shard 1 landed), a failed manifest commit after shards landed, a crash right after
+a committed save, and a shrink back below the shard threshold. Each is checked on a second server:
+the previous or new committed data loads byte for byte, the main key is left or committed as required,
+and unreferenced or old-generation shards are left in place as documented (never treated as data,
+kept for versions/restore).
+
 **Large profiles.** `luneblox run bench/Large` writes one 6 MiB string of random printable ASCII
 (which does not compress below the limit) and one 6 MiB repeated string through each library, releases
 the session, loads it on a second server, and compares the string byte for byte. KeepBlox runs with
-`compress = { above = 100_000 }`; the others use their default configuration. *Bytes written* is the
-JSON size of every data store value the first server committed, including shards and retries.
+`compress = { above = 100_000 }` and, in a second row, with `shard = { above = 3_000_000 }` as well;
+the others use their default configuration. *Bytes written* is the JSON size of every data store value
+the first server committed, including shards and retries.
 
 **The scenarios** (`tests/sim/Scenarios.luau`, and `tests/sim/Beatless.luau` for the ones with no
 MemoryStore at all): a player leaves and rejoins elsewhere (`rejoin`), arrives on another server before
@@ -351,6 +373,20 @@ and everything at once for many players (`soup`).
   on both, so a library that spends less leaves more to the game.
 - *MemoryStore units*: request units per player-hour against MemoryStore's own quota (1000 + 120 per
   user a minute, experience-wide). KeepBlox's heartbeat and Suphi's lock live there.
+
+**Trades.** `luneblox run bench/Trades` measures KeepBlox's own transaction shapes through the same
+simulated world and latency: 100 two-player transfers with `store:trade`, `store:tx` and two sequential
+`profile:save()` calls, mean over seeds 1-5. It is an applied benchmark, not a cross-library contract:
+Lyra's `tx` (patch markers over loaded sessions) and Scribe's Exchange (inventory escrow) differ in API
+and guarantees, so wrapping them into one trade would measure the wrapper. Durability of `store:trade`
+and `store:tx` is proven by `tests/unit/Trade.luau` (every crash point, random failures, lost answers).
+
+**Reproducibility.** Each scenario and benchmark run builds a fresh `World` with its own seeded
+scheduler, fake services and backend; rival modules are required into a fresh `RobloxEnv` per server, so
+no library state survives from one run or one library row to the next. `bench/Report` over a fixed seed
+count and `bench/Large`/`bench/Trades` therefore produce the same metrics when repeated, in any order;
+only the date heading changes, and `bench/Run` notes the one real-time-sensitive measurement (frame
+yields). `bench/download` is the only networked step and is run by hand before `Report`, not in CI.
 
 **What is not compared.** CPU time: the engine serializes values natively in Roblox, and in the
 simulator it does not, so a library's own CPU cost cannot be separated fairly. KeepBlox's own frame cost

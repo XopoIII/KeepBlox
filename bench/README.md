@@ -30,6 +30,10 @@ Measured on an Apple M1, LuneBlox 0.10.13:
 The budgets leave room for slower CI machines. The copy is the one part that cannot be split: until it
 is done, the game could change the data mid-snapshot.
 
+Re-run on 2026-12-24 (Windows, LuneBlox 0.15.1): copy 0.014 / 0.158 / 2.338 ms, longest slice
+0.299 / 2.117 / 2.398 ms, longest stretch 0.312 / 2.275 / 4.735 ms for 10 KB / 100 KB / 1 MB, all
+inside the budgets.
+
 ## The codec
 
 `bench/Run` measures the codec beside the write (`src/Codec.luau`): the JSON a profile is stored as, and
@@ -42,6 +46,9 @@ the work, not the engine's exact price. Measured on the same machine:
 | 10 KB | 8,090 B | 0.40 ms | 0.21 ms | 0.02 ms | 0.01 ms | 5 ms |
 | 100 KB | 82,151 B | 3.97 ms | 2.04 ms | 0.09 ms | 0.06 ms | 15 ms |
 | 1 MB | 841,594 B | 39.7 ms | 20.7 ms | 0.82 ms | 0.48 ms | 60 ms |
+
+The 2026-12-24 re-run (Windows) measured encode 0.390 / 4.140 / 41.979 ms for 10 KB / 100 KB / 1 MB,
+all inside the codec budgets.
 
 The encode is the whole profile in one call, and it is the one part a compressed save pays twice: the
 check that measures the data makes a text for spotting changes, not JSON, so it cannot be compressed in
@@ -66,7 +73,7 @@ scenario with every load retrying at its own backoff, and with the gate. Means o
 | Store down 90 s, 20 servers of 40 players, 800 joins | every load | 92.3 s | 92.5 s | 92.5 s | 17,623 |
 | | gate | 91.0 s | 91.2 s | 91.3 s | 4,387 |
 | Store down and up every 0.5 s for 30 s | every load | 23.6 s | 62.2 s | 64.7 s | 1,586 |
-| | gate | 1.2 s | 56.5 s | 64.1 s | 982 |
+| | gate | 1.3 s | 56.5 s | 64.1 s | 981 |
 | Store down and up every 3 s for 30 s | every load | 0.67 s | 3.23 s | 30.0 s | 615 |
 | | gate | 0.62 s | 3.59 s | 30.0 s | 610 |
 | 60 keys that never load among 400 loads that do | every load | 0.25 s | 2.85 s | 120.1 s | 3,658 |

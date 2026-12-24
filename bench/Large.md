@@ -18,3 +18,14 @@ through each library, released, then loaded on a second server and compared byte
 | Scribe | 6.0 MiB repeated | no (loaded without it) | 508 B | 2 | 2 | 46.3 | 0 |
 | Strata | 6.0 MiB repeated | no (loaded without it) | 210 B | 2 | 2 | 46.1 | 0 |
 | ProfileStore | 6.0 MiB repeated | no (loaded without it) | 210 B | 2 | 1 | 46.1 | 0 |
+
+## Sharded failure and cleanup checks
+
+KeepBlox with `compress` and `shard` on the 6 MiB random payload: the first save commits, then one failure or crash is injected and a second server loads the key. *Saved as expected* means the save answered as the case requires and the main key was left or committed accordingly.
+
+| Scenario | Saved as expected | Reloaded on B | Byte for byte | What happened to shards |
+|---|---|---|---|---|
+| partial shard write (shard 2 fails) | yes | yes | yes | previous manifest kept; partial shard left as unreferenced garbage |
+| manifest commit fails after shards | yes | yes | yes | previous manifest kept; new generation left as unreferenced garbage |
+| crash after a committed sharded save | yes | yes | yes | new generation loaded; old generation shards kept for versions |
+| shrinks below the threshold | yes | yes | yes | one key again; old generation shards kept |

@@ -101,6 +101,7 @@ The module exports the types of everything above, for annotating a game's own co
 | `KeepBlox.Accessor<T>` | Typed access to an open profile's data over its schema (`profile:accessor()`). |
 | `KeepBlox.MetricsSnapshot` | Counters, bounded duration percentiles, profile sizes, health and request budgets (`store:metrics()`). |
 | `KeepBlox.LoadOptions`, `KeepBlox.LoadResult<T>`, `KeepBlox.LoadFailure` | What `store:load` takes and answers, and the `reason` of a failure. |
+| `KeepBlox.OfflineLoadResult`, `KeepBlox.OfflineEraseResult` | What `store:loadOffline`/`export` and `store:erase` answer. |
 | `KeepBlox.Losses`, `KeepBlox.RestoreOptions` | What a `reportLosses` edit or restore answers, and the options `store:restore` takes. |
 | `KeepBlox.Quantity`, `KeepBlox.QuantityDeclaration` | A limited stock, and what `quantities` declares. |
 | `KeepBlox.ErrorKind` | The third argument of `onError`: what a problem is about, one word of a fixed list. |
