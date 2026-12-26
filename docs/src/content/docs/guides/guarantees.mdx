@@ -32,7 +32,7 @@ deliberately unsafe library and require it to catch each breach:
 - `tests/unit/Ledger.luau`: "Ledger: a load count that goes down is caught"
 - `tests/unit/Ledger.luau`: "Ledger: the owner's own save is not a foreign write"
 
-A green suite can still miss a fault. So the specs themselves are tested: `tests/Mutate.luau` makes 270
+A green suite can still miss a fault. So the specs themselves are tested: `tests/Mutate.luau` makes 272
 small slips, each in code that keeps a guarantee (a lock check dropped, a schema version not written,
 a copy that shares a table), and runs the whole suite once per slip. Every one must fail it, and every
 one does. The save check is also fuzzed against the store's encoding with thousands of hostile values
@@ -257,15 +257,24 @@ once.
 - `tests/unit/OnceLate.luau`: "OnceLate: a claim that lands after its load let the key go takes nothing"
 - `tests/unit/OnceLate.luau`: "OnceLate: a heartbeat that lands after a newer one leaves the newer snapshot"
 
-## Purchases are granted once and never lost
+## Purchases are granted once within the remembered history and never lost
 
 The grant and the receipt id are stored by the same write, and the purchase is reported granted only
-after that write succeeded. See [Purchases](/KeepBlox/guides/purchases/).
+after that write succeeded. If a repair would change or drop what the grant wrote, or the grant breaks
+the schema, the grant is rolled back and the purchase is answered `NotProcessedYet`, never confirmed
+with the reward repaired away. The receipt list keeps the last `history` ids (100 by default); an id
+evicted after more newer receipts is outside the once guarantee. See
+[Purchases](/KeepBlox/guides/purchases/).
 
 - `tests/unit/Receipts.luau`: "Receipts: granted into the data, stored with its id, then reported granted"
 - `tests/unit/Receipts.luau`: "Receipts: a failed save is not reported granted, and the retry does not grant again"
 - `tests/unit/Receipts.luau`: "Receipts: a crash before the save loses the grant with its id; the next session grants once"
 - `tests/unit/Receipts.luau`: "Receipts: data that cannot be stored means the purchase is not granted"
+- `tests/unit/Receipts.luau`: "Receipts: a grant that writes NaN is rolled back and not reported granted"
+- `tests/unit/Receipts.luau`: "Receipts: a grant whose string would be repaired is rolled back"
+- `tests/unit/Receipts.luau`: "Receipts: a grant that breaks the schema is rolled back"
+- `tests/unit/Receipts.luau`: "Receipts: a pending grant is not confirmed when the data would be repaired"
+- `tests/unit/Receipts.luau`: "Receipts: an id evicted by the history window is outside the once guarantee"
 - `tests/unit/Snapshot.luau`: "Snapshot: a purchase granted into it is not granted again after the crash"
 - `tests/unit/Issue74Receipts.luau`: "Issue74: profile:save() inside a grant fails clearly, and the profile goes on"
 - `tests/unit/Issue74Receipts.luau`: "Issue74: a grant that waits is stopped at its yield, and a change made meanwhile is kept"

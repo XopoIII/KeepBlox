@@ -9,6 +9,7 @@
 --- The write pipeline itself lives in Write; this module runs it in the session's lane and turns its
 --- result into the session's ending. A save the store refused answers false (the last good save
 --- stays), while a release still ends: the data is frozen, and the store holds the last good copy.
+const Grant = require("./Grant")
 const Profile = require("./Profile")
 const Types = require("./Types")
 const Undo = require("./Undo")
@@ -97,7 +98,7 @@ function Session.save(context: Context, session: Session, automatic: boolean?, f
 		if session.pending == pending then
 			session.pending = nil
 		end
-		const ok, outcome = pcall(Write.run, context, session, false, false, nil, pending.force)
+		const ok, outcome = pcall(Write.run, context, session, false, false, nil, pending.force, nil)
 		if ok then
 			recorded(context, session, outcome)
 			answered(session, outcome, false)
@@ -130,9 +131,10 @@ function Session.write(
 	context: Context,
 	session: Session,
 	once: { id: string, at: number }?,
-	force: boolean?
+	force: boolean?,
+	grant: Grant.Guard?
 ): Write.Result
-	const ok, outcome = pcall(Write.run, context, session, false, false, once, force)
+	const ok, outcome = pcall(Write.run, context, session, false, false, once, force, grant)
 	if not ok then
 		answered(session, "failed", false)
 		error(outcome, 0)
@@ -171,7 +173,7 @@ function Session.edit(
 			Undo.restore(session.profile.Data, before)
 			return false, false, problem
 		end
-		const ok, outcome = pcall(Session.write, context, session, once, true)
+		const ok, outcome = pcall(Session.write, context, session, once, true, nil)
 		if not ok then
 			if session.active and not session.releasing then
 				Undo.restore(session.profile.Data, before)

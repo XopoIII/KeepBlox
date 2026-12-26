@@ -3,6 +3,38 @@
 Every release is listed here, newest first. The format follows Keep a Changelog, and versions follow
 semantic versioning.
 
+## 0.14.1 - 2026-12-26
+
+A purchase-safety fix release. A grant whose own data would be repaired or refused is now rolled back
+instead of confirmed, and the receipt history's bound is explicit and validated.
+
+### Fixed
+
+- **A purchase grant is rolled back when a repair or schema check would change or reject what it wrote.**
+  KeepBlox's one-bad-value repair can drop a NaN, an infinity or an unsupported value, replace an
+  invalid UTF-8 string, or break a cycle. If that touched a value the grant wrote, the previous code
+  still stored the receipt id and answered `PurchaseGranted`, losing the reward or the whole balance
+  field. The grant, receipt list and any receipt ids evicted for it now return to their pre-grant
+  state, the reason is reported through `store.onError` as `"receipt"`, and the handler answers
+  `NotProcessedYet`. An unrelated pre-existing bad value may still be repaired when the grant's own
+  changes survive. A pending grant whose save failed earlier is never confirmed through a repair, and
+  a broken grant cannot fall back to a stored snapshot. Specs in `tests/unit/ReceiptsGuard.luau`.
+- **Receipt history must be a positive integer, and its limit is documented rather than overstated.**
+  `history` = 0, negative, fractional, NaN or non-numeric now fails when the handler is created.
+  `history = 0` previously re-granted on every retry and never confirmed; an id evicted after more than
+  `history` newer receipts is outside the once guarantee, so the docs now state that window instead of
+  promising unconditional exactly-once for paid receipts. The idempotency list's 30-day expiry is also
+  stated in the edits guide.
+
+### Tests and evidence
+
+- Full suite: 650 specs pass (644 plus 6 receipt-guard specs).
+- Format, lint, strict mode, English-only, file size, types, package and version gates pass.
+- Mutation entries: 272 (2 added for the receipt history validation and the grant repair guard; the
+  changed receipt, repair and lane mutants were checked killed).
+- Benchmarks re-run on 2026-12-25: `Report 20`, `Large`, `Trades`, `Datatypes`, `Run`, `ImportCheck`,
+  `Retry`, `Frontier` and `Heartbeat`; results are unchanged apart from generated dates.
+
 ## 0.14.0 - 2026-12-24
 
 An optimization release that keeps the default record format ProfileStore-compatible and every

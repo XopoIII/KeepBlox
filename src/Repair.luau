@@ -15,6 +15,8 @@
 
 const Repair = {}
 
+export type Touch = { path: { any }, message: string }
+
 const REPLACEMENT = utf8.char(0xFFFD)
 
 -- `text` with every byte that does not start a valid UTF-8 sequence replaced.
@@ -50,7 +52,14 @@ const function fault(value: any): string?
 	return `{typeof(value)} cannot be stored`
 end
 
-const function walk(tbl: { [any]: any }, path: string, open: { [any]: boolean }, fixes: { string })
+const function walk(
+	tbl: { [any]: any },
+	path: string,
+	open: { [any]: boolean },
+	fixes: { string },
+	keys: { any },
+	touches: { Touch }
+)
 	open[tbl] = true
 	local count = 0
 	for _ in tbl do
@@ -61,27 +70,38 @@ const function walk(tbl: { [any]: any }, path: string, open: { [any]: boolean },
 	for key, value in tbl do
 		const at = if type(key) == "number" then `{path}[{key}]` else `{path}.{tostring(key)}`
 		const keyKind = type(key)
+		local note: string? = nil
+		local dropped = false
+		table.insert(keys, key)
 		if keyKind ~= "string" and keyKind ~= "number" then
-			table.insert(fixes, `{at}: a {typeof(key)} key cannot be stored; left out`)
-			table.insert(drop, key)
+			note = `{at}: a {typeof(key)} key cannot be stored; left out`
+			dropped = true
 		elseif keyKind == "string" and utf8.len(key) == nil then
-			table.insert(fixes, `{path}: a key is not valid UTF-8; left out`)
-			table.insert(drop, key)
+			note = `{path}: a key is not valid UTF-8; left out`
+			dropped = true
 		elseif type(value) == "string" and utf8.len(value) == nil then
 			tbl[key] = mend(value)
-			table.insert(fixes, `{at}: string is not valid UTF-8; its bad bytes were replaced`)
+			note = `{at}: string is not valid UTF-8; its bad bytes were replaced`
 		elseif type(value) == "table" and open[value] then
-			table.insert(fixes, `{at}: table contains itself (a cycle); left out`)
-			table.insert(drop, key)
+			note = `{at}: table contains itself (a cycle); left out`
+			dropped = true
 		elseif type(value) == "table" then
-			walk(value, at, open, fixes)
+			walk(value, at, open, fixes, keys, touches)
 		else
 			const problem = fault(value)
 			if problem then
-				table.insert(fixes, `{at}: {problem}; left out`)
+				note = `{at}: {problem}; left out`
+				dropped = true
+			end
+		end
+		if note ~= nil then
+			table.insert(fixes, note)
+			table.insert(touches, { path = table.clone(keys), message = note })
+			if dropped then
 				table.insert(drop, key)
 			end
 		end
+		table.remove(keys)
 	end
 	if isArray then
 		-- From the end, so the indices still to remove stay where they were.
@@ -100,13 +120,15 @@ const function walk(tbl: { [any]: any }, path: string, open: { [any]: boolean },
 end
 
 --> Repairs `value` in place (a copy the caller owns) and returns what was repaired, each with its path
---> under `root`; empty when nothing needed it. A value that is not a table is not repaired here.
-function Repair.run(value: any, root: string): { string }
+--> under `root`, and each as a message with its key path from `value`'s root; empty when nothing needed
+--> it. A value that is not a table is not repaired here.
+function Repair.run(value: any, root: string): ({ string }, { Touch })
 	const fixes: { string } = {}
+	const touches: { Touch } = {}
 	if type(value) == "table" then
-		walk(value, root, {}, fixes)
+		walk(value, root, {}, fixes, {}, touches)
 	end
-	return fixes
+	return fixes, touches
 end
 
 return Repair

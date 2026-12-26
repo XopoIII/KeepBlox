@@ -19,7 +19,7 @@ KeepBlox keeps session-locked player profiles on DataStore. It reads and writes 
 ProfileStore and speaks its lock protocol, so a game can switch by changing one `require`, run old and
 new servers side by side during the rollout, and switch back.
 
-> **Status: 0.14.0.** Everything below is proven in the simulator, against ProfileStore, Scribe, Lyra,
+> **Status: 0.14.1.** Everything below is proven in the simulator, against ProfileStore, Scribe, Lyra,
 > ProfileService, DocumentService, Lapis, DataStore2, Suphi's DataStore Module and a game with no
 > library. It is also checked on Roblox's real DataStore, MessagingService and MemoryStore in a private
 > test experience (`tests/live`), overload included. It runs in one live public game (Grabby Pit) since
@@ -47,7 +47,8 @@ virtual servers and random fault schedules:
 - A save that looks like a wipe (a top-level key gone, or a profile over 1 KB losing more than 60% of
   its stored size) is reported; with `wipeGuard = "block"` it is held and the last good data stays,
   until the game forces it with `profile:save(true)`.
-- Offline messages are consumed exactly once; purchases are granted once and never lost.
+- Offline messages are consumed exactly once; purchases are granted once within the remembered
+  receipt history and never lost to a crash or a failed save.
 - Shutdown releases every profile within the deadline; no call retries forever, and a load answers within
   `loadTimeout` in all.
 - Under overload the budget goes to saves first: a load waits for the server's budget instead of polling
@@ -56,7 +57,7 @@ virtual servers and random fault schedules:
   at most about 4.2 ms in any one frame.
 - A release can be rolled back without locking out a player who played on it (`writeVersion`).
 
-The checker is checked too: 270 small slips in the code that keeps these promises each make the suite
+The checker is checked too: 272 small slips in the code that keeps these promises each make the suite
 fail (`tests/Mutate.luau`), and the save check is fuzzed against the store's encoding.
 
 ### What it gives you
@@ -159,7 +160,7 @@ real library.
 
 ## Install
 
-- **Wally:** `KeepBlox = "xopoiii/keepblox@0.14.0"` under `[server-dependencies]`.
+- **Wally:** `KeepBlox = "xopoiii/keepblox@0.14.1"` under `[server-dependencies]`.
 - **pesde:** `pesde add xopoiii/keepblox -t roblox_server -a KeepBlox`.
 - **Studio:** `KeepBlox.rbxm` from the [latest release](https://github.com/XopoIII/KeepBlox/releases/latest).
 

@@ -50,4 +50,16 @@ return {
 		to = '\tfor _, session in ordered do\n\t\tif false then\n\t\t\terror("a purchase grant must not yield (it called store:trade() or store:tx())", 0)\n\t\tend\n\tend',
 		breaks = "store:trade() inside a grant fails clearly instead of queuing a transaction",
 	},
+	{
+		file = "src/Receipts.luau",
+		from = 'type(history) == "number" and history >= 1 and history % 1 == 0',
+		to = "true",
+		breaks = "receipt history must be a positive integer",
+	},
+	{
+		file = "src/Grant.luau",
+		from = "if not same(at(before, touch.path), at(after, touch.path), {}) then",
+		to = "if false then",
+		breaks = "a repair that changes what a purchase grant wrote rolls the grant back",
+	},
 }

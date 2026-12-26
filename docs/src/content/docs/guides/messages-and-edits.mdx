@@ -173,8 +173,9 @@ local store = KeepBlox.store("Profiles", {
 ```
 
 The id lives in the profile's record (`MetaData.KeepBlox.once`), written by the same save as the edit.
-Like receipts, the list keeps at most 100 ids. Use one id for one logical edit and do not reuse it for a
-different change.
+Like receipts, the list keeps at most 100 ids, and ids older than 30 days are forgotten. Use one id
+for one logical edit and do not reuse it for a different change, and do not use this list as a
+permanent ledger of completed operations.
 
 <Aside type="caution">
 A ProfileStore server does not know `MetaData.KeepBlox.once` and may drop it. Keep `idempotency` off

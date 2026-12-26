@@ -103,8 +103,8 @@ const MUTANTS: { Mutant } = {
 	},
 	{
 		file = "src/Receipts.luau",
-		from = "if not table.find(session.receipts, id) then",
-		to = "if true then",
+		from = "const pending = table.find(session.receipts, id) ~= nil",
+		to = "const pending = false",
 		breaks = "a purchase granted once is not granted again (guarantee 9)",
 	},
 	{

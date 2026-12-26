@@ -1,12 +1,13 @@
 ---
 title: Purchases
-description: Grant developer products from MarketplaceService.ProcessReceipt exactly once, without losing a purchase to a crash or a failed save.
+description: Grant developer products from MarketplaceService.ProcessReceipt once within the remembered receipt history, without losing a purchase to a crash or a failed save.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
 `KeepBlox.processReceipt` builds the callback for `MarketplaceService.ProcessReceipt` over a store. It
-grants each purchase once and never loses one.
+grants each purchase once within the remembered receipt history and never loses one to a crash or a
+failed save.
 
 ```lua
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -32,7 +33,7 @@ MarketplaceService.ProcessReceipt = KeepBlox.processReceipt(store, {
 |---|---|
 | `keyFor` | `function(userId) -> string`: the profile key of a player. |
 | `products` | A table from product id to its grant, `function(profile, receipt)`. A grant changes `profile.Data` and returns without yielding. |
-| `history` | How many receipt ids a profile remembers. Default 100; Roblox never retries a very old purchase. |
+| `history` | How many receipt ids a profile remembers. Default 100; must be a positive integer. Roblox can retry a purchase, so once more than `history` newer receipts have been granted, an id has left the list and a late retry of it is granted again. |
 
 `store:receipts(options)` takes the same options and returns a callback that answers with the decision's
 name (`"PurchaseGranted"` or `"NotProcessedYet"`) instead of the `Enum.ProductPurchaseDecision` item.
@@ -41,7 +42,9 @@ name (`"PurchaseGranted"` or `"NotProcessedYet"`) instead of the `Enum.ProductPu
 ## How it grants once
 
 Roblox calls `ProcessReceipt` until the game answers `PurchaseGranted`, possibly on another server, and
-possibly more than once at a time. The handler keeps the grant and the proof of it together:
+possibly more than once at a time. It can also ask again for an old purchase whose answer did not
+reach it, so the guarantee is bounded by the receipt ids the profile remembers (`history`, 100 by
+default). The handler keeps the grant and the proof of it together:
 
 1. The grant changes `profile.Data`, and right after it, with no yield between, the receipt's
    `PurchaseId` joins the profile's receipt list (kept in `MetaData.KeepBlox.receipts`).
@@ -59,10 +62,16 @@ What happens in each case:
 - **The save fails:** `NotProcessedYet`. The id is still in memory, so the retry saves again without
   granting again.
 - **The session ends before the save lands** (a crash, or the key lost to another server): the grant is
-  lost together with its id, since neither was stored. The next session sees no id and grants anew. The
-  player gets the product exactly once.
-- **The data cannot be stored** (it breaks the schema, or holds a bad value): the save stores nothing,
-  so the purchase is not reported granted.
+  lost together with its id, since neither was stored. The next session sees no id and grants anew, so
+  the player gets the product once within the remembered history.
+- **The data cannot be stored** (it breaks the schema, or the grant writes a bad value): the save stores
+  nothing, the grant is rolled back, and the purchase is not reported granted. A bad value elsewhere
+  that a repair can fix is still repaired in the stored copy and reported through `store.onError`; the
+  grant's own changes must stay exactly as the grant wrote them, or the grant is rolled back and
+  answered `NotProcessedYet`. A purchase is never confirmed with its reward repaired away.
+- **The id has left the history** (more than `history` newer receipts were granted since): the profile
+  no longer remembers it, so a retry of that old purchase is treated as new and granted again. This is
+  the limit of the once guarantee; keep `history` large enough for your purchase flow.
 - **The grant yields** (`profile:save()`, `profile:release()`, `task.wait`, an edit, a trade or another
   receipt handler): it is stopped at its first yield and cancelled, its changes are rolled back, the
   handler answers `NotProcessedYet` at once, and `store.onError` names the call. Anything the grant
@@ -94,6 +103,12 @@ against a frozen table errors instead of changing a copy. Only the server that h
 - `tests/unit/Receipts.luau`: "Receipts: data that cannot be stored means the purchase is not granted"
 - `tests/unit/Receipts.luau`: "Receipts: an unknown product is not granted, and says why"
 - `tests/unit/Receipts.luau`: "Receipts: the history keeps the newest ids only"
+- `tests/unit/Receipts.luau`: "Receipts: history must be a positive integer"
+- `tests/unit/Receipts.luau`: "Receipts: an id evicted by the history window is outside the once guarantee"
+- `tests/unit/Receipts.luau`: "Receipts: a grant that writes NaN is rolled back and not reported granted"
+- `tests/unit/Receipts.luau`: "Receipts: a grant whose string would be repaired is rolled back"
+- `tests/unit/Receipts.luau`: "Receipts: a grant that breaks the schema is rolled back"
+- `tests/unit/Receipts.luau`: "Receipts: a pending grant is not confirmed when the data would be repaired"
 - `tests/unit/Snapshot.luau`: "Snapshot: a purchase granted into it is not granted again after the crash"
 - `tests/unit/Issue74Receipts.luau`: "Issue74: profile:save() inside a grant fails clearly, and the profile goes on"
 - `tests/unit/Issue74Receipts.luau`: "Issue74: a grant that waits is stopped at its yield, and a change made meanwhile is kept"

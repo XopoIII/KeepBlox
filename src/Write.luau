@@ -3,6 +3,7 @@
 const Call = require("./Call")
 const Codec = require("./Codec")
 const Datatype = require("./Datatype")
+const Grant = require("./Grant")
 const Lock = require("./Lock")
 const Migrate = require("./Migrate")
 const Once = require("./Once")
@@ -23,14 +24,15 @@ export type Result = "stored" | "refused" | "failed" | "lost" | "handOver"
 const Write = {}
 
 --> One write, inside the session's serial lane. `automatic` (a renewal) may leave changed data for
---> later, to keep a large profile inside the key's write throughput.
+--> later, to keep a large profile inside the key's write throughput; `grant` protects its purchase grant.
 function Write.run(
 	context: Context,
 	session: Session,
 	release: boolean,
 	automatic: boolean,
 	once: { id: string, at: number }?,
-	force: boolean?
+	force: boolean?,
+	grant: Grant.Guard?
 ): Result
 	if not session.active then
 		return "refused"
@@ -42,18 +44,12 @@ function Write.run(
 	end
 	-- Copy at once (fast), then check the copy in slices, so a large profile never stalls a frame.
 	local snapshot = Record.copy(profile.Data)
-	-- A snapshot from before this one is older than what this write stores; one a beat takes during
-	-- the write is newer, and stays (see the end). The two references below keep that distinction.
+	-- A snapshot from before this write is older; one a beat takes during it is newer and stays (see the end).
 	const goodAtStart = session.good
 	-- Taken at the same moment as the snapshot: the effects of these messages are in it.
 	local consumed = session.inbox:processed()
 	local receipts = table.clone(session.receipts)
-	local newReceipt = false
-	for _, id in receipts do
-		if not session.storedReceipts[id] then
-			newReceipt = true
-		end
-	end
+	const newReceipt = Grant.anyNew(session, receipts)
 	-- What is stored: the snapshot, or in a release that can be rolled back, the snapshot turned back to
 	-- the version it stores (see Migrate), checked against the schema first.
 	const plan = context.plan
@@ -80,10 +76,13 @@ function Write.run(
 	elseif encoded == nil then
 		-- One bad value must not cost the play around it: a repaired copy is stored instead (see Repair).
 		const repaired = Record.copy(storedData)
-		const fixes = Repair.run(repaired, "Data")
-		const again = if #fixes > 0
+		const fixes, touches = Repair.run(repaired, "Data")
+		local again = if #fixes > 0
 			then Validate.check(repaired, "Data", if elevated then math.huge else nil, Validate.slicer(clock), wantText)
 			else nil
+		if again and grant ~= nil and not Grant.checkRepair(grant, fixes, touches, snapshot) then
+			again = nil
+		end
 		if again then
 			const note = `stored with a repair: {fixes[1]}{if #fixes > 1 then ` (and {#fixes - 1} more)` else ""}`
 			if note ~= session.lastProblem then
@@ -120,6 +119,7 @@ function Write.run(
 			encoded, problem = nil, broken
 		end
 	end
+	Grant.unstorable(grant, context, encoded, problem, elevated)
 	-- A save that removed a top-level key, or collapsed in size, may be a game bug rather than a
 	-- player spending everything. The check is shallow on purpose; see WipeGuard.
 	local wipe: string? = nil
@@ -155,7 +155,7 @@ function Write.run(
 		-- with the messages and receipts that were in it (see Lease). It is checked against the schema
 		-- here too: a snapshot from an older build, or one taken before the game broke a rule, is not
 		-- stored over the data the store holds.
-		const good = session.good
+		const good = if grant ~= nil and grant.broken ~= nil then nil else session.good
 		const broken = if schema and good then Schema.check(schema, good.play) else nil
 		local wiped = false
 		if good and broken == nil and context.wipeGuard == "block" and force ~= true and plan.write == plan.version then
